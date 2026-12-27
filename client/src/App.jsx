@@ -197,7 +197,7 @@ async function submitPrediction() {
   setPredictionMessage("Submitting prediction...");
 
   try {
-    const currentOver = Math.floor(match.legalBalls / 6) + 1;
+    const currentOver = Math.floor(match.legalBalls / 6) + (match.legalBalls % 6 === 0 ? 1 : 2);
 
     const response = await fetch(apiUrl(`/api/matches/${match.id}/predictions`),
       {
@@ -290,7 +290,7 @@ async function loadMyPrediction() {
 
     setPredictionBucket(data.prediction === null ? 0 : Number(data.prediction));
     if (data.prediction !== null) {
-      setPredictionSubmittedKey(`${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`);
+      setPredictionSubmittedKey(`${match.innings}:${Math.floor(match.legalBalls / 6) + (match.legalBalls % 6 === 0 ? 1 : 2)}`);
     }
 
   } catch (error) {
@@ -1071,15 +1071,10 @@ socket.onclose = () => {
           ) : (
             commentary.map((ball) => (
               <article className="commentary-card" key={ball.seq}>
-                <strong>
-                  {Math.floor((ball.seq - 1) / 6)}.
-                  {((ball.seq - 1) % 6) + 1}
-                </strong>
-                <span>
-                  {ball.commentary ||
-                    (ball.wicket ? "WICKET!" : `${ball.runs} runs`)}
-                </span>
-                <small>Score update #{ball.seq}</small>
+                <strong className="commentary-over">{ball.over}.{ball.ballInOver}</strong>
+                <span className="commentary-event">{ball.wicket ? "WICKET" : ball.runs === 6 ? "SIX" : ball.runs === 4 ? "FOUR" : `${ball.runs} RUN${ball.runs === 1 ? "" : "S"}`}</span>
+                <p className="commentary-text">{ball.commentary || (ball.wicket ? "A wicket falls!" : `${ball.runs} runs added to the total.`)}</p>
+                <small>{ball.battingTeam} · {ball.innings === 1 ? "1st" : "2nd"} innings · Delivery #{ball.seq}</small>
               </article>
             ))
           )}
@@ -1102,7 +1097,7 @@ socket.onclose = () => {
   <div className="feature-icon">🎯</div>
   <h3>Predict the Next Over</h3>
 
-  <p>How many runs will be scored in the next over?</p>
+  <p>Predict the upcoming over's runs. You can join before that over begins.</p>
 
   <div className="prediction-options">
     {[
@@ -1134,7 +1129,6 @@ socket.onclose = () => {
       predictionLoading ||
       hasSubmittedCurrentPrediction ||
       !match ||
-      match.legalBalls % 6 !== 0 ||
       match.legalBalls >= 120 ||
       match.wickets >= 10 ||
       match.status !== "live"
