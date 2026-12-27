@@ -2,7 +2,7 @@ services:
   - type: web
     name: krikbuzz-live-api
     runtime: node
-    plan: starter
+    plan: free
     rootDir: server
     buildCommand: npm install
     startCommand: npm start
@@ -10,8 +10,6 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_DIR
-        value: /var/data
       - key: JWT_SECRET
         generateValue: true
       - key: OPENAI_API_KEY
@@ -20,7 +18,3 @@ services:
         value: gpt-6.3-astra
       - key: CORS_ORIGINS
         sync: false
-    disk:
-      name: krikbuzz-live-data
-      mountPath: /var/data
-      sizeGB: 1
