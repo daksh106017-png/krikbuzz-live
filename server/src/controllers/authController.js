@@ -81,6 +81,7 @@ export async function signup(req, res) {
     const user = {
       id: Number(result.lastInsertRowid),
       username: cleanUsername,
+      name: cleanUsername,
       email: cleanEmail,
       role: "fan"
     };
@@ -144,6 +145,7 @@ export async function login(req, res) {
     const safeUser = {
       id: user.id,
       username: user.username,
+      name: user.username,
       email: user.email,
       role: user.role
     };
