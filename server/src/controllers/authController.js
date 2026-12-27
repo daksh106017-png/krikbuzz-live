@@ -19,7 +19,8 @@ function createToken(user) {
 // USER SIGNUP: accept Gmail addresses only and send a one-time verification code.
 export async function signup(req, res) {
   try {
-    const { username, email, password } = req.body || {};
+    const username = req.body?.name ?? req.body?.username;
+    const { email, password } = req.body || {};
     if (typeof username !== "string" || typeof email !== "string" || typeof password !== "string" || !username.trim() || !email.trim() || !password) {
       return res.status(400).json({ error: "Username, Gmail address and password are required" });
     }
@@ -94,7 +95,7 @@ export async function verifySignupEmail(req, res) {
       db.prepare("DELETE FROM pending_signups WHERE email = ?").run(email);
       return created;
     })();
-    const user = { id: Number(result.lastInsertRowid), username: pending.username, email, role: "fan" };
+    const user = { id: Number(result.lastInsertRowid), username: pending.username, name: pending.username, email, role: "fan" };
     return res.status(201).json({ message: "Gmail verified. Your account has been created.", token: createToken(user), user });
   } catch (error) {
     console.error("Signup email verification error:", error);
@@ -144,6 +145,7 @@ export async function login(req, res) {
     const safeUser = {
       id: user.id,
       username: user.username,
+      name: user.username,
       email: user.email,
       role: user.role
     };

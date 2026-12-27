@@ -74,6 +74,7 @@ db.exec(`
     runs INTEGER NOT NULL DEFAULT 0,
     wickets INTEGER NOT NULL DEFAULT 0,
     legal_balls INTEGER NOT NULL DEFAULT 0,
+    cycle INTEGER NOT NULL DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -88,6 +89,7 @@ db.exec(`
     wicket INTEGER NOT NULL DEFAULT 0,
     legal INTEGER NOT NULL DEFAULT 1,
     batting_team TEXT NOT NULL,
+    cycle INTEGER NOT NULL DEFAULT 1,
     commentary TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(match_id, seq),
@@ -115,6 +117,24 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 `);
+// Add match-cycle tracking to existing databases without deleting match history.
+const matchColumns = db.prepare("PRAGMA table_info(matches)").all();
+if (!matchColumns.some((column) => column.name === "cycle")) {
+  db.exec("ALTER TABLE matches ADD COLUMN cycle INTEGER NOT NULL DEFAULT 1");
+}
+const ballColumns = db.prepare("PRAGMA table_info(balls)").all();
+if (!ballColumns.some((column) => column.name === "cycle")) {
+  db.exec("ALTER TABLE balls ADD COLUMN cycle INTEGER NOT NULL DEFAULT 1");
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS match_counters (
+    match_id TEXT PRIMARY KEY,
+    last_seq INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(match_id) REFERENCES matches(id)
+  );
+`);
+db.prepare("INSERT OR IGNORE INTO match_counters (match_id, last_seq) SELECT id, COALESCE((SELECT MAX(seq) FROM balls WHERE balls.match_id = matches.id), 0) FROM matches").run();
+
 db.prepare(`
   INSERT OR IGNORE INTO matches
   (id, team1, team2, status, innings, batting_team, runs, wickets, legal_balls)
@@ -130,6 +150,10 @@ db.prepare(`
   0,
   0
 );
+db.prepare(`
+  INSERT OR IGNORE INTO match_counters (match_id, last_seq)
+  VALUES ('demo', COALESCE((SELECT MAX(seq) FROM balls WHERE match_id = 'demo'), 0))
+`).run();
 
 // Repair demo-match state left behind by older simulator versions that did not
 // enforce the T20 innings limits. Preserve valid in-progress matches.

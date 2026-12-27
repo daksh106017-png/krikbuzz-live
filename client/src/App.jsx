@@ -24,6 +24,9 @@ const [chatInput, setChatInput] = useState("");
 const [chatMessage, setChatMessage] = useState("");
 const [adminMessage, setAdminMessage] = useState("");
 const [adminLoading, setAdminLoading] = useState(false);
+const [askQuestion, setAskQuestion] = useState("");
+const [askAnswer, setAskAnswer] = useState("");
+const [askLoading, setAskLoading] = useState(false);
 useEffect(() => {
   async function loadChatHistory() {
     try {
@@ -218,6 +221,28 @@ async function clearAllChat() {
   }
 }
 
+async function submitAskQuestion(event) {
+  event.preventDefault();
+  const question = askQuestion.trim();
+  if (!question || askLoading) return;
+  setAskLoading(true);
+  setAskAnswer("");
+  try {
+    const response = await fetch(apiUrl("/api/matches/demo/ask"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not answer that question.");
+    setAskAnswer(data.answer || "I can't answer that from the available match data.");
+  } catch (error) {
+    setAskAnswer(error.message);
+  } finally {
+    setAskLoading(false);
+  }
+}
+
 async function submitPrediction() {
   const token = localStorage.getItem("krikbuzz_token");
 
@@ -343,7 +368,7 @@ async function controlMatch(action) {
 
   if (action === "reset") {
     const confirmed = window.confirm(
-      "Are you sure you want to reset the match? This will clear the current score and ball history."
+      "Are you sure you want to start a new demo match? Previous ball history will be retained."
     );
 
     if (!confirmed) return;
@@ -474,8 +499,11 @@ useEffect(() => {
         0
       );
 
-      setMatch({ ...currentMatch, balls: history });
-      setCommentary(history.slice(-8).reverse());
+      const activeHistory = history.filter((ball) =>
+        Number(ball.cycle || 1) === Number(currentMatch.cycle || 1)
+      );
+      setMatch({ ...currentMatch, balls: activeHistory });
+      setCommentary(activeHistory.slice(-8).reverse());
       setServerStatus("Connected");
 
       
@@ -562,6 +590,19 @@ if (data.type === "match_control") {
   return;
 }
 
+if (data.type === "commentary_update") {
+  setMatch((previous) => previous ? ({
+    ...previous,
+    balls: (previous.balls || []).map((ball) =>
+      ball.seq === data.seq ? { ...ball, commentary: data.commentary } : ball
+    )
+  }) : previous);
+  setCommentary((previous) => previous.map((ball) =>
+    ball.seq === data.seq ? { ...ball, commentary: data.commentary } : ball
+  ));
+  return;
+}
+
 if (data.type === "match_reset") {
   lastSeq = 0;
   setMatch({ ...data.match, balls: [] });
@@ -601,11 +642,16 @@ if (data.type === "match_reset") {
   setMatch((previous) => {
     if (!previous) return previous;
 
-    const newInnings = ball.innings !== previous.innings;
+    const ballCycle = Number(ball.cycle || previous.cycle || 1);
+    const currentCycle = Number(previous.cycle || 1);
+    if (ballCycle < currentCycle) return previous;
+    const newCycle = ballCycle > currentCycle;
+    const newInnings = newCycle || ball.innings !== previous.innings;
 
     const currentRuns = newInnings ? 0 : previous.runs;
     const currentWickets = newInnings ? 0 : previous.wickets;
     const currentLegalBalls = newInnings ? 0 : previous.legalBalls;
+    const previousBalls = newCycle ? [] : (previous.balls || []);
 
     const legalBalls = ball.legal
       ? currentLegalBalls + 1
@@ -616,6 +662,7 @@ if (data.type === "match_reset") {
 
     return {
       ...previous,
+      cycle: ballCycle,
       innings: ball.innings,
       battingTeam: ball.battingTeam,
       runs,
@@ -626,12 +673,17 @@ if (data.type === "match_reset") {
         legalBalls === 0
           ? "0.00"
           : (runs / (legalBalls / 6)).toFixed(2),
-      balls: [...(previous.balls || []), ball]
+      balls: [...previousBalls, ball]
     };
   });
 
   // Update ball-by-ball commentary
-  setCommentary((previous) => [ball, ...previous].slice(0, 8));
+  setCommentary((previous) => {
+    const latestCycle = Number(previous[0]?.cycle || ball.cycle || 1);
+    const incomingCycle = Number(ball.cycle || latestCycle);
+    if (incomingCycle < latestCycle) return previous;
+    return incomingCycle > latestCycle ? [ball] : [ball, ...previous].slice(0, 8);
+  });
 };
 
 socket.onerror = () => {
@@ -777,6 +829,7 @@ socket.onclose = () => {
           <a className="active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
           <a href="#matches" onClick={() => setMobileMenuOpen(false)}>Matches</a>
           <a href="#commentary" onClick={() => setMobileMenuOpen(false)}>Commentary</a>
+          <a href="#ask-match" onClick={() => setMobileMenuOpen(false)}>Ask the Match</a>
           <a href="#predictions" onClick={() => setMobileMenuOpen(false)}>Predictions</a>
           <a href="#leaderboard" onClick={() => setMobileMenuOpen(false)}>Leaderboard</a>
           <a href="#fan-chat-room" onClick={() => setMobileMenuOpen(false)}>Fan Zone</a>
@@ -1120,7 +1173,33 @@ socket.onclose = () => {
 </section>
 
 
-        <section className="commentary-section" id="commentary">
+        <section className="commentary-section" id="ask-match" aria-labelledby="ask-match-title">
+  <div className="section-heading">
+    <div>
+      <p className="eyebrow">MATCH ASSISTANT</p>
+      <h2 id="ask-match-title">Ask the Match</h2>
+    </div>
+    <span className="live-label">AI · DATA GROUNDED</span>
+  </div>
+  <p>Ask about the current score, batting team or highest-scoring recorded over.</p>
+  <form className="chat-input-area" onSubmit={submitAskQuestion}>
+    <input
+      type="text"
+      value={askQuestion}
+      onChange={(event) => setAskQuestion(event.target.value)}
+      placeholder="e.g. What is the current score?"
+      aria-label="Ask a question about this match"
+      maxLength={500}
+      required
+    />
+    <button type="submit" disabled={askLoading || !askQuestion.trim()}>
+      {askLoading ? "Thinking…" : "Ask"}
+    </button>
+  </form>
+  {askAnswer && <p className="chat-feedback" role="status" aria-live="polite">{askAnswer}</p>}
+</section>
+
+<section className="commentary-section" id="commentary">
           <div className="section-heading">
             <div>
               <p className="eyebrow">BALL BY BALL</p>
@@ -1134,7 +1213,7 @@ socket.onclose = () => {
           ) : (
             commentary.map((ball) => (
               <article className="commentary-card" key={ball.seq}>
-                <strong className="commentary-over">{ball.over}.{ball.ballInOver}</strong>
+                <strong className="commentary-over">{Number(ball.over) + 1}.{ball.ballInOver}</strong>
                 <span className="commentary-event">{ball.wicket ? "WICKET" : ball.runs === 6 ? "SIX" : ball.runs === 4 ? "FOUR" : `${ball.runs} RUN${ball.runs === 1 ? "" : "S"}`}</span>
                 <p className="commentary-text">{ball.commentary || (ball.wicket ? "A wicket falls!" : `${ball.runs} runs added to the total.`)}</p>
                 <small>{ball.battingTeam} · {ball.innings === 1 ? "1st" : "2nd"} innings · Delivery #{ball.seq}</small>

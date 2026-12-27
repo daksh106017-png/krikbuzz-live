@@ -153,6 +153,12 @@ const paused = await request("/api/admin/match/pause", {
   token: adminToken
 });
 assert.equal(paused.response.status, 200);
+const pausedSimulation = await request("/api/matches/demo/simulate", {
+  method: "POST",
+  token: adminToken
+});
+assert.equal(pausedSimulation.response.status, 409);
+console.log("PASS admin-only simulate endpoint respects paused simulator");
 
 // Put the demo match into a deterministic pre-over state while the simulator is paused.
 db.transaction(() => {
@@ -247,36 +253,46 @@ assert.equal(fanMe.response.status, 200);
 assert.equal(fanMe.data.user.role, "fan");
 console.log("PASS authenticated fan session");
 
+const askScore = await request("/api/matches/demo/ask", {
+  method: "POST",
+  body: JSON.stringify({ question: "What is the current score?" })
+});
+assert.equal(askScore.response.status, 200);
+assert.match(askScore.data.answer, /0\/0/);
+const askUnsupported = await request("/api/matches/demo/ask", {
+  method: "POST",
+  body: JSON.stringify({ question: "Who is the top scorer?" })
+});
+assert.match(askUnsupported.data.answer, /not stored|can't identify/i);
+const guestHttpChat = await request("/api/matches/demo/chat", {
+  method: "POST",
+  body: JSON.stringify({ text: "Guest must not post" })
+});
+assert.equal(guestHttpChat.response.status, 401);
+const fanSimulate = await request("/api/matches/demo/simulate", {
+  method: "POST",
+  token: fanToken
+});
+assert.equal(fanSimulate.response.status, 403);
+console.log("PASS grounded Ask, guest chat rejection and admin role enforcement");
+
 const prediction = await request("/api/matches/demo/predictions", {
   method: "POST",
   token: fanToken,
   body: JSON.stringify({ innings: 1, over: 1, bucket: 1 })
 });
 assert.equal(prediction.response.status, 201);
-
-// Numeric values serialized as strings are normalized safely by the API.
-// A second submission for the same still-upcoming over updates the existing choice.
-const stringPrediction = await request("/api/matches/demo/predictions", {
+const duplicatePrediction = await request("/api/matches/demo/predictions", {
   method: "POST",
   token: fanToken,
-  body: JSON.stringify({ innings: "1", over: "1", bucket: "2" })
+  body: JSON.stringify({ innings: "1", over: "1", bucket: "6-10" })
 });
-assert.equal(stringPrediction.response.status, 201);
-const savedChoiceAfterFirstSubmit = await request("/api/matches/demo/predictions/me", { token: fanToken });
-assert.equal(savedChoiceAfterFirstSubmit.response.status, 200);
-assert.equal(Number(savedChoiceAfterFirstSubmit.data.prediction), 2);
-assert.equal(Number(savedChoiceAfterFirstSubmit.data.over), 1);
-
-const updatedPrediction = await request("/api/matches/demo/predictions", {
-  method: "POST",
-  token: fanToken,
-  body: JSON.stringify({ innings: 1, over: 1, bucket: 1 })
-});
-assert.equal(updatedPrediction.response.status, 201);
-const savedChoiceAfterUpdate = await request("/api/matches/demo/predictions/me", { token: fanToken });
-assert.equal(savedChoiceAfterUpdate.response.status, 200);
-assert.equal(Number(savedChoiceAfterUpdate.data.prediction), 1);
-console.log("PASS prediction submission and updating an existing upcoming-over choice");
+assert.equal(duplicatePrediction.response.status, 409);
+const savedChoice = await request("/api/matches/demo/predictions/me", { token: fanToken });
+assert.equal(savedChoice.response.status, 200);
+assert.equal(Number(savedChoice.data.prediction), 1);
+assert.equal(Number(savedChoice.data.over), 1);
+console.log("PASS prediction labels and one-prediction-per-fan-per-over lock");
 
 const leaderboard = await request("/api/matches/demo/leaderboard");
 assert.equal(leaderboard.response.status, 200);
@@ -315,9 +331,31 @@ await assert.rejects(
 );
 console.log("PASS authenticated WebSocket fan chat and one-time ticket enforcement");
 
+const blockedHttpChat = await request("/api/matches/demo/chat", {
+  method: "POST",
+  token: fanToken,
+  body: JSON.stringify({ text: "go die" })
+});
+assert.equal(blockedHttpChat.response.status, 422);
+let lastHttpChat;
+for (let attempt = 0; attempt < 4; attempt += 1) {
+  lastHttpChat = await request("/api/matches/demo/chat", {
+    method: "POST",
+    token: fanToken,
+    body: JSON.stringify({ text: `HTTP chat test ${attempt}` })
+  });
+  assert.equal(lastHttpChat.response.status, 201);
+}
+const rateLimitedChat = await request("/api/matches/demo/chat", {
+  method: "POST",
+  token: fanToken,
+  body: JSON.stringify({ text: "Sixth message must be blocked" })
+});
+assert.equal(rateLimitedChat.response.status, 429);
 const chatHistory = await request("/api/chat/history");
 assert.ok(chatHistory.data.messages.some((message) => message.id === chatMessage.id));
-console.log("PASS persisted chat history");
+assert.ok(chatHistory.data.messages.some((message) => message.id === lastHttpChat.data.message.id));
+console.log("PASS HTTP chat, AI moderation 422 and shared five-per-ten-second rate limit");
 
 const guestSocket = await openSocket("/ws?matchId=demo&since=0");
 const guestChatRejected = waitForWebSocketMessage(
@@ -354,25 +392,57 @@ const resumed = await request("/api/admin/match/resume", {
 assert.equal(resumed.response.status, 200);
 console.log("PASS admin resume");
 
-const ballSocket = await openSocket("/ws?matchId=demo&since=0");
+const historyBeforeFanout = await request("/api/matches/demo/balls?since=0");
+const lastKnownSeq = historyBeforeFanout.data.balls.at(-1)?.seq || 0;
+const sockets = await Promise.all(
+  Array.from({ length: 50 }, () => openSocket(`/ws?matchId=demo&since=${lastKnownSeq}`))
+);
+let maxFanoutSeq = lastKnownSeq;
 try {
-  const ball = await waitForWebSocketMessage(
-    ballSocket,
-    (message) => message.type === "ball",
-    10000
+  const pending = sockets.map((socket) =>
+    waitForWebSocketMessage(socket, (message) => message.type === "ball" && message.seq > lastKnownSeq, 7000)
   );
-  assert.ok(Number.isInteger(ball.seq) && ball.seq > 0);
-  console.log(`PASS live WebSocket delivery #${ball.seq}`);
+  const startedAt = Date.now();
+  const simulated = await request("/api/matches/demo/simulate", {
+    method: "POST",
+    token: adminToken
+  });
+  assert.equal(simulated.response.status, 201);
+  const deliveries = await Promise.all(pending);
+  const elapsed = Date.now() - startedAt;
+  assert.equal(new Set(deliveries.map((ball) => ball.seq)).size, 1);
+  maxFanoutSeq = deliveries[0].seq;
+  assert.ok(elapsed < 1000, `50-client fan-out took ${elapsed}ms`);
+  console.log(`PASS 50-client WebSocket fan-out in ${elapsed}ms`);
+  const replay = await openSocket(`/ws?matchId=demo&since=${lastKnownSeq}`);
+  try {
+    const missed = await waitForWebSocketMessage(replay, (message) => message.type === "ball" && message.seq > lastKnownSeq, 2000);
+    assert.equal(missed.seq, deliveries[0].seq);
+    console.log("PASS reconnect replay");
+  } finally {
+    replay.close();
+  }
 } finally {
-  ballSocket.close();
+  sockets.forEach((socket) => socket.close());
 }
 
+const cycleBeforeReset = (await request("/api/matches")).data[0].cycle;
 const reset = await request("/api/admin/match/reset", {
   method: "POST",
   token: adminToken
 });
 assert.equal(reset.response.status, 200);
-console.log("PASS admin match reset");
+assert.equal(reset.data.match.cycle, cycleBeforeReset + 1);
+const historyAfterReset = await request("/api/matches/demo/balls?since=0");
+assert.ok(historyAfterReset.data.balls.some((ball) => ball.seq === maxFanoutSeq));
+const nextCycleBall = await request("/api/matches/demo/simulate", {
+  method: "POST",
+  token: adminToken
+});
+assert.equal(nextCycleBall.response.status, 201);
+assert.ok(nextCycleBall.data.ball.seq > maxFanoutSeq);
+assert.equal(nextCycleBall.data.ball.cycle, reset.data.match.cycle);
+console.log("PASS reset preserves history and sequence remains monotonic");
 
 db.close();
 console.log("All backend integration smoke tests passed.");
