@@ -498,6 +498,8 @@ if (data.type === "match_control") {
     lastSeq = 0;
     setMatch({ ...data.match, balls: [] });
     setCommentary([]);
+    setPredictionBucket(0);
+    setPredictionMessage("");
     setPredictionSubmittedKey(null);
   } else {
     setMatch(previous => ({
@@ -505,6 +507,12 @@ if (data.type === "match_control") {
       ...data.match,
       balls: previous?.balls || []
     }));
+
+    if (data.action === "innings_changed") {
+      setPredictionBucket(0);
+      setPredictionMessage("");
+      setPredictionSubmittedKey(null);
+    }
   }
   return;
 }
@@ -513,6 +521,8 @@ if (data.type === "match_reset") {
   lastSeq = 0;
   setMatch({ ...data.match, balls: [] });
   setCommentary([]);
+  setPredictionBucket(0);
+  setPredictionMessage("");
   setPredictionSubmittedKey(null);
   return;
 }
