@@ -199,7 +199,7 @@ const signup = await request("/api/auth/signup", {
 assert.equal(signup.response.status, 400);
 assert.match(signup.data.error, /gmail/i);
 const fanPasswordHash = await bcrypt.hash(fanPassword, 12);
-db.prepare("INSERT INTO users (username, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'fan', 1)").run("CI Fan", fanEmail, fanPasswordHash);
+const fanInsert = db.prepare("INSERT INTO users (username, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'fan', 1)").run("CI Fan", fanEmail, fanPasswordHash);
 const fanToken = jwt.sign({ id: Number(fanInsert.lastInsertRowid), username: "CI Fan", role: "fan" }, process.env.JWT_SECRET, { expiresIn: "7d" });
 assert.ok(fanToken);
 console.log("PASS verified fan account fixture");
