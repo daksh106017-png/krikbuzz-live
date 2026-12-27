@@ -44,6 +44,7 @@ const [authForm, setAuthForm] = useState({
 });
 const socketRef = useRef(null);
 const [predictionBucket, setPredictionBucket] = useState(0);
+const [predictionSubmittedKey, setPredictionSubmittedKey] = useState(null);
 const [predictionMessage, setPredictionMessage] = useState("");
 const [predictionLoading, setPredictionLoading] = useState(false);
 const [leaderboard, setLeaderboard] = useState([]);
@@ -216,6 +217,7 @@ async function submitPrediction() {
       throw new Error(data.message || "Prediction failed");
     }
 
+    setPredictionSubmittedKey(`${match.innings}:${currentOver}`);
     setPredictionMessage("Prediction submitted successfully!");
 
     loadLeaderboard();
@@ -265,6 +267,9 @@ async function loadMyPrediction() {
     const data = await response.json();
 
     setPredictionBucket(data.prediction);
+    if (data.prediction !== null) {
+      setPredictionSubmittedKey(`${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`);
+    }
 
   } catch (error) {
     console.error("Saved prediction error:", error);
@@ -431,6 +436,9 @@ if (savedPredictionToken) {
 
       if (!cancelled) {
         setPredictionBucket(predictionData.prediction);
+        if (predictionData.prediction !== null) {
+          setPredictionSubmittedKey(`${currentMatch.innings}:${Math.floor(currentMatch.legalBalls / 6) + 1}`);
+        }
       }
     }
   } catch (error) {
@@ -601,6 +609,11 @@ socket.onclose = () => {
     }
   };
 }, [authUser?.id]);
+  const currentPredictionKey = match
+    ? `${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`
+    : null;
+  const hasSubmittedCurrentPrediction = predictionSubmittedKey === currentPredictionKey;
+
   return (
     <div className="app">
       <header className="navbar">
@@ -930,6 +943,7 @@ socket.onclose = () => {
             : "prediction-option"
         }
         onClick={() => setPredictionBucket(option.value)}
+        disabled={hasSubmittedCurrentPrediction || predictionLoading}
       >
         {predictionBucket === option.value && "✓ "}
         {option.label}
@@ -942,6 +956,7 @@ socket.onclose = () => {
     onClick={submitPrediction}
     disabled={
       predictionLoading ||
+      hasSubmittedCurrentPrediction ||
       !match ||
       match.legalBalls % 6 !== 0 ||
       match.status !== "live"
