@@ -471,7 +471,11 @@ if (data.type === "chat_cleared") {
   return;
 }
 if (data.type === "match_control") {
-  setMatch(data.match);
+  setMatch(previous => ({
+    ...(previous || {}),
+    ...data.match,
+    balls: previous?.balls || []
+  }));
   return;
 }
 
