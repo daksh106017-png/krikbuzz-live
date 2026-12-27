@@ -1,5 +1,6 @@
 
 import db from "../config/database.js";
+import matchEvents from "../utils/matchEvents.js";
 
 const outcomes = [
   { runs: 0, wicket: false },
@@ -121,23 +122,30 @@ function generateBall() {
   if (!match || simulatorPaused) return null;
 
   if (match.status === "completed") {
-    db.prepare(`
-      UPDATE matches
-      SET status = 'live',
-          innings = 1,
-          batting_team = team1,
-          runs = 0,
-          wickets = 0,
-          legal_balls = 0
-      WHERE id = ?
-    `).run("demo");
+    const startNewMatch = db.transaction(() => {
+      db.prepare("DELETE FROM balls WHERE match_id = ?").run("demo");
+      db.prepare("DELETE FROM predictions WHERE match_id = ?").run("demo");
+      db.prepare(`
+        UPDATE matches
+        SET status = 'live',
+            innings = 1,
+            batting_team = team1,
+            runs = 0,
+            wickets = 0,
+            legal_balls = 0
+        WHERE id = ?
+      `).run("demo");
+    });
 
-    db.prepare(`
-      DELETE FROM predictions WHERE match_id = ?
-    `).run("demo");
+    startNewMatch();
 
     console.log("New demo match started! India is batting.");
     match = getMatchData();
+    matchEvents.emit("update", {
+      type: "match_control",
+      action: "new_match",
+      match
+    });
   }
 
   if (match.status !== "live") return null;
@@ -154,6 +162,11 @@ function generateBall() {
     `).run("demo");
 
     console.log("First innings completed. Second innings started.");
+    matchEvents.emit("update", {
+      type: "match_control",
+      action: "innings_changed",
+      match: getMatchData()
+    });
     return null;
   }
 
@@ -163,6 +176,11 @@ function generateBall() {
     `).run("demo");
 
     console.log("Match completed!");
+    matchEvents.emit("update", {
+      type: "match_control",
+      action: "completed",
+      match: getMatchData()
+    });
     return null;
   }
 
@@ -285,7 +303,7 @@ function startSimulator(onBall = () => {}) {
       console.log("New delivery:", ball);
       onBall(ball);
     }
-  }, 3000);
+  }, 5000);
 }
 
 export {

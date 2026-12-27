@@ -22,10 +22,21 @@ import {
 
 dotenv.config();
 
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  throw new Error("JWT_SECRET must be configured with at least 32 characters before the server can start.");
+}
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
+const allowedOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+// Same-origin requests work without CORS configuration. Add the public
+// frontend origin(s), comma-separated, when frontend and API use different domains.
+app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : false }));
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);
@@ -39,7 +50,10 @@ const wss = new WebSocketServer({ noServer: true });
 matchEvents.on("update", (data) => {
   wss.clients.forEach((client) => {
     if (client.readyState === 1) {
-      if (data.type === "match_reset") {
+      if (
+        data.type === "match_reset" ||
+        (data.type === "match_control" && data.action === "new_match")
+      ) {
         client.lastSeq = 0;
       }
 
@@ -57,6 +71,20 @@ app.get("/api/health", (req, res) => {
 // Match API
 app.get("/api/matches", (req, res) => {
   res.json([getMatchData()]);
+});
+
+// Consistent match + ball-history snapshot. Both reads happen synchronously
+// in one request handler so the frontend can safely resume from the last seq.
+app.get("/api/matches/:id/snapshot", (req, res) => {
+  if (req.params.id !== "demo") {
+    return res.status(404).json({ error: "Match not found" });
+  }
+
+  res.set("Cache-Control", "no-store");
+  res.json({
+    match: getMatchData(),
+    balls: getBallsSince(0)
+  });
 });
 
 // Ball history API

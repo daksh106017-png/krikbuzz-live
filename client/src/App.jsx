@@ -7,11 +7,13 @@ function App() {
   const [match, setMatch] = useState(null);
   const [commentary, setCommentary] = useState([]);
   const [connection, setConnection] = useState("Connecting...");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
 const [authMode, setAuthMode] = useState("login");
 const [showAuth, setShowAuth] = useState(false);
 const [authUser, setAuthUser] = useState(null);
 const [authMessage, setAuthMessage] = useState("");
+const [authLoading, setAuthLoading] = useState(false);
 const [chatMessages, setChatMessages] = useState([]);
 const [chatInput, setChatInput] = useState("");
 const [chatMessage, setChatMessage] = useState("");
@@ -42,11 +44,14 @@ const [authForm, setAuthForm] = useState({
 });
 const socketRef = useRef(null);
 const [predictionBucket, setPredictionBucket] = useState(0);
+const [predictionSubmittedKey, setPredictionSubmittedKey] = useState(null);
 const [predictionMessage, setPredictionMessage] = useState("");
 const [predictionLoading, setPredictionLoading] = useState(false);
 const [leaderboard, setLeaderboard] = useState([]);
 async function handleAuthSubmit(event) {
   event.preventDefault();
+  if (authLoading) return;
+  setAuthLoading(true);
   setAuthMessage("Please wait...");
 
   try {
@@ -79,6 +84,8 @@ async function handleAuthSubmit(event) {
 
   } catch (error) {
     setAuthMessage(error.message);
+  } finally {
+    setAuthLoading(false);
   }
 }
 
@@ -210,6 +217,7 @@ async function submitPrediction() {
       throw new Error(data.message || "Prediction failed");
     }
 
+    setPredictionSubmittedKey(`${match.innings}:${currentOver}`);
     setPredictionMessage("Prediction submitted successfully!");
 
     loadLeaderboard();
@@ -259,6 +267,9 @@ async function loadMyPrediction() {
     const data = await response.json();
 
     setPredictionBucket(data.prediction);
+    if (data.prediction !== null) {
+      setPredictionSubmittedKey(`${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`);
+    }
 
   } catch (error) {
     console.error("Saved prediction error:", error);
@@ -314,6 +325,19 @@ async function controlMatch(action) {
 }
 
 useEffect(() => {
+  if (!showAuth) return undefined;
+
+  function handleAuthKeyDown(event) {
+    if (event.key === "Escape" && !authLoading) {
+      setShowAuth(false);
+    }
+  }
+
+  window.addEventListener("keydown", handleAuthKeyDown);
+  return () => window.removeEventListener("keydown", handleAuthKeyDown);
+}, [showAuth, authLoading]);
+
+useEffect(() => {
   loadLeaderboard();
 
   const interval = setInterval(loadLeaderboard, 5000);
@@ -353,36 +377,44 @@ useEffect(() => {
   let socket;
   let cancelled = false;
   let lastSeq = 0;
+  let reconnectTimer = null;
+  let reconnectDelay = 1000;
+
+  function scheduleReconnect() {
+    if (cancelled || reconnectTimer) return;
+
+    setConnection("Reconnecting...");
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      startLiveMatch();
+    }, reconnectDelay);
+
+    reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+  }
 
   async function startLiveMatch() {
     try {
-      const response = await fetch("/api/matches", {
-  cache: "no-store"
-});
-      if (!response.ok) throw new Error("Could not load match");
-
-      const matches = await response.json();
-      if (cancelled || !matches.length) return;
-
-      const initialMatch = matches[0];
-
-      // Load the existing ball history separately.
-      const ballsResponse = await fetch(
-        `/api/matches/${initialMatch.id}/balls?since=0`
+      const snapshotResponse = await fetch(
+        "/api/matches/demo/snapshot",
+        { cache: "no-store" }
       );
-
-      if (!ballsResponse.ok) {
-        throw new Error("Could not load ball history");
+      if (!snapshotResponse.ok) {
+        throw new Error("Could not load match snapshot");
       }
 
-      const ballsData = await ballsResponse.json();
-      if (cancelled) return;
+      const snapshot = await snapshotResponse.json();
+      if (cancelled || !snapshot.match) return;
 
-      const history = ballsData.balls || [];
+      const currentMatch = snapshot.match;
+      const history = snapshot.balls || [];
+      lastSeq = history.reduce(
+        (highest, ball) => Math.max(highest, Number(ball.seq) || 0),
+        0
+      );
 
-      lastSeq = history.length
-        ? Math.max(...history.map(ball => ball.seq))
-        : 0;
+      setMatch({ ...currentMatch, balls: history });
+      setCommentary(history.slice(-8).reverse());
+      setServerStatus("Connected");
 
       
 
@@ -391,7 +423,7 @@ const savedPredictionToken = localStorage.getItem("krikbuzz_token");
 if (savedPredictionToken) {
   try {
     const predictionResponse = await fetch(
-      `/api/matches/${initialMatch.id}/predictions/me`,
+      `/api/matches/${currentMatch.id}/predictions/me`,
       {
         headers: {
           Authorization: `Bearer ${savedPredictionToken}`
@@ -404,6 +436,9 @@ if (savedPredictionToken) {
 
       if (!cancelled) {
         setPredictionBucket(predictionData.prediction);
+        if (predictionData.prediction !== null) {
+          setPredictionSubmittedKey(`${currentMatch.innings}:${Math.floor(currentMatch.legalBalls / 6) + 1}`);
+        }
       }
     }
   } catch (error) {
@@ -419,21 +454,32 @@ if (savedPredictionToken) {
      const token = localStorage.getItem("krikbuzz_token");
 
 const socketUrl =
-  `${protocol}//${window.location.host}/ws?matchId=${initialMatch.id}&since=${lastSeq}` +
+  `${protocol}//${window.location.host}/ws?matchId=${currentMatch.id}&since=${lastSeq}` +
   (token ? `&token=${encodeURIComponent(token)}` : "");
 
 socket = new WebSocket(socketUrl);
 socketRef.current = socket;
 
       socket.onopen = () => {
-        if (!cancelled) setConnection("Connected");
+        if (!cancelled) {
+          reconnectDelay = 1000;
+          setConnection("Connected");
+          setServerStatus("Connected");
+        }
       };
 
       
 socket.onmessage = (event) => {
   if (cancelled) return;
 
-  const data = JSON.parse(event.data);
+  let data;
+  try {
+    data = JSON.parse(event.data);
+  } catch (error) {
+    console.error("Invalid WebSocket message:", error);
+    return;
+  }
+
   // Admin deleted an individual chat message
 if (data.type === "chat_message_deleted") {
   setChatMessages(previous =>
@@ -448,14 +494,36 @@ if (data.type === "chat_cleared") {
   return;
 }
 if (data.type === "match_control") {
-  setMatch(data.match);
+  if (data.action === "new_match") {
+    lastSeq = 0;
+    setMatch({ ...data.match, balls: [] });
+    setCommentary([]);
+    setPredictionBucket(0);
+    setPredictionMessage("");
+    setPredictionSubmittedKey(null);
+  } else {
+    setMatch(previous => ({
+      ...(previous || {}),
+      ...data.match,
+      balls: previous?.balls || []
+    }));
+
+    if (data.action === "innings_changed") {
+      setPredictionBucket(0);
+      setPredictionMessage("");
+      setPredictionSubmittedKey(null);
+    }
+  }
   return;
 }
 
 if (data.type === "match_reset") {
   lastSeq = 0;
-  setMatch(data.match);
+  setMatch({ ...data.match, balls: [] });
   setCommentary([]);
+  setPredictionBucket(0);
+  setPredictionMessage("");
+  setPredictionSubmittedKey(null);
   return;
 }
   // Incoming chat messages
@@ -526,14 +594,21 @@ socket.onerror = () => {
 };
 
 socket.onclose = () => {
-  if (!cancelled) setConnection("Disconnected");
+  if (!cancelled) {
+    setConnection("Disconnected");
+    scheduleReconnect();
+  }
 };
 
 
 
     } catch (error) {
       console.error("Live match error:", error);
-      if (!cancelled) setServerStatus("Offline");
+      if (!cancelled) {
+        setServerStatus("Offline");
+        setConnection("Disconnected");
+        scheduleReconnect();
+      }
     }
   }
 
@@ -541,6 +616,7 @@ socket.onclose = () => {
 
     return () => {
     cancelled = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
 
     if (socketRef.current === socket) {
       socketRef.current = null;
@@ -551,16 +627,46 @@ socket.onclose = () => {
     }
   };
 }, [authUser?.id]);
+  const currentPredictionKey = match
+    ? `${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`
+    : null;
+  const hasSubmittedCurrentPrediction = predictionSubmittedKey === currentPredictionKey;
+
+  const firstInningsBalls = (match?.balls || []).filter(ball => ball.innings === 1);
+  const firstInningsScore = firstInningsBalls.reduce(
+    (score, ball) => ({
+      runs: score.runs + (Number(ball.runs) || 0),
+      wickets: score.wickets + (ball.wicket ? 1 : 0),
+      legalBalls: score.legalBalls + (ball.legal ? 1 : 0)
+    }),
+    { runs: 0, wickets: 0, legalBalls: 0 }
+  );
+  const firstInningsOvers =
+    `${Math.floor(firstInningsScore.legalBalls / 6)}.${firstInningsScore.legalBalls % 6}`;
+
   return (
     <div className="app">
       <header className="navbar">
         <div className="logo">KRIK<span>BUZZ</span></div>
-        <nav>
-          <a className="active" href="#home">Home</a>
-          <a href="#matches">Matches</a>
-          <a href="#commentary">Commentary</a>
-          <a href="#predictions">Predictions</a>
-          <a href="#leaderboard">Leaderboard</a>
+        <button
+          className="mobile-menu-toggle"
+          type="button"
+          aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="primary-navigation"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+        <nav id="primary-navigation" className={mobileMenuOpen ? "nav-open" : ""}>
+          <a className="active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
+          <a href="#matches" onClick={() => setMobileMenuOpen(false)}>Matches</a>
+          <a href="#commentary" onClick={() => setMobileMenuOpen(false)}>Commentary</a>
+          <a href="#predictions" onClick={() => setMobileMenuOpen(false)}>Predictions</a>
+          <a href="#leaderboard" onClick={() => setMobileMenuOpen(false)}>Leaderboard</a>
+          <a href="#chat" onClick={() => setMobileMenuOpen(false)}>Fan Zone</a>
         </nav>
        
 {authUser ? (
@@ -586,15 +692,29 @@ socket.onclose = () => {
       </header>
 
 {showAuth && (
-  <div className="auth-panel">
-    <h2>
-      {authMode === "login" ? "Welcome Back!" : "Create Your Account"}
-    </h2>
+  <div className="auth-backdrop" onMouseDown={(event) => {
+    if (!authLoading && event.target === event.currentTarget) setShowAuth(false);
+  }}>
+    <section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-busy={authLoading}>
+      <button className="auth-close" type="button" aria-label="Close authentication" onClick={() => !authLoading && setShowAuth(false)} disabled={authLoading}>×</button>
+      <div className="auth-brand">KRIK<span>BUZZ</span></div>
+      <div className="auth-kicker">YOUR FRONT-ROW SEAT TO THE GAME</div>
+      <div className="auth-heading">
+        <h2 id="auth-title">
+          {authMode === "login" ? "Welcome back." : "Join the action."}
+        </h2>
+        <p>{authMode === "login"
+          ? "Sign in to predict, chat and follow every moment."
+          : "Create your free account and be part of the cricket conversation."}</p>
+      </div>
 
-    <form onSubmit={handleAuthSubmit}>
+      <form onSubmit={handleAuthSubmit}>
       {authMode === "signup" && (
         <input
           type="text"
+          name="username"
+          autoComplete="username"
+          aria-label="Username"
           placeholder="Username"
           required
           minLength={3}
@@ -607,6 +727,9 @@ socket.onclose = () => {
 
       <input
         type="email"
+        name="email"
+        autoComplete="email"
+        aria-label="Email address"
         placeholder="Email address"
         required
         value={authForm.email}
@@ -617,6 +740,9 @@ socket.onclose = () => {
 
       <input
         type="password"
+        name="password"
+        autoComplete={authMode === "login" ? "current-password" : "new-password"}
+        aria-label="Password"
         placeholder="Password (minimum 8 characters)"
         required
         minLength={8}
@@ -626,8 +752,8 @@ socket.onclose = () => {
         }
       />
 
-      <button type="submit" className="login">
-        {authMode === "login" ? "Login" : "Create Account"}
+      <button type="submit" className="login" disabled={authLoading}>
+        {authLoading ? "Please wait…" : authMode === "login" ? "Login" : "Create Account"}
       </button>
     </form>
 
@@ -638,6 +764,7 @@ socket.onclose = () => {
 
       <button
         type="button"
+        disabled={authLoading}
         onClick={() => {
           setAuthMode(authMode === "login" ? "signup" : "login");
           setAuthMessage("");
@@ -647,11 +774,10 @@ socket.onclose = () => {
       </button>
     </p>
 
-    <p>{authMessage}</p>
+    {authMessage && <p className="auth-feedback" role="status" aria-live="polite">{authMessage}</p>}
 
-    <button onClick={() => setShowAuth(false)}>
-      Close
-    </button>
+    <p className="auth-terms">By continuing, you agree to use Krikbuzz Live respectfully.</p>
+    </section>
   </div>
 )}
 
@@ -685,11 +811,13 @@ socket.onclose = () => {
     <strong>
       {match?.innings === 1
         ? `${match.runs}/${match.wickets}`
-        : "69/10"}
+        : `${firstInningsScore.runs}/${firstInningsScore.wickets}`}
     </strong>
 
     <small>
-      {match?.innings === 1 ? `${match.overs} Overs` : "First innings"}
+      {match?.innings === 1
+        ? `${match.overs} Overs`
+        : `${firstInningsOvers} Overs`}
     </small>
   </div>
 
@@ -847,6 +975,7 @@ socket.onclose = () => {
             : "prediction-option"
         }
         onClick={() => setPredictionBucket(option.value)}
+        disabled={hasSubmittedCurrentPrediction || predictionLoading}
       >
         {predictionBucket === option.value && "✓ "}
         {option.label}
@@ -859,8 +988,8 @@ socket.onclose = () => {
     onClick={submitPrediction}
     disabled={
       predictionLoading ||
+      hasSubmittedCurrentPrediction ||
       !match ||
-      !match.legalBalls ||
       match.legalBalls % 6 !== 0 ||
       match.status !== "live"
     }

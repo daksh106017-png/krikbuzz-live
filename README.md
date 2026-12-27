@@ -1,2 +1,66 @@
-# krikbuzz-live
-Real-time cricket match center with live scores, predictions, fan chat and AI-powered match insights.
+# Krikbuzz Live
+
+A full-stack demo cricket experience with a React/Vite frontend, Express API, SQLite persistence, WebSocket live updates, fan chat, predictions, leaderboard, and admin controls.
+
+## Requirements
+
+- Node.js 20.19+ or 22.12+ (required by Vite 8)
+- npm
+
+## Run in GitHub Codespaces
+
+Open two terminal tabs.
+
+### 1. Configure the backend
+
+```bash
+cd server
+cp .env.example .env
+```
+
+Edit `server/.env` and set `JWT_SECRET` to a private random value of at least 32 characters. Set a strong `ADMIN_PASSWORD` (at least 12 characters). Never commit `.env`. The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters. For a separate frontend/API deployment, set `CORS_ORIGINS` to the exact frontend origin(s), separated by commas; leave it blank when using the same-origin Vite proxy.
+
+Install dependencies and create the first admin account:
+
+```bash
+npm ci
+npm run create:admin
+```
+
+Start the API and WebSocket server:
+
+```bash
+npm run dev
+```
+
+The backend listens on port 5000.
+
+### 2. Run the frontend
+
+In a second terminal:
+
+```bash
+cd client
+npm ci
+npm run dev -- --host 0.0.0.0
+```
+
+Open the forwarded port 5173 in Codespaces. Vite proxies `/api` and `/ws` to port 5000.
+
+## Production build check
+
+From `client/` run:
+
+```bash
+npm ci
+npm run build
+```
+
+## Important notes
+
+- The match is a simulated demo match, not a live external cricket data feed.
+- SQLite data is stored under `server/data/` and is ignored by Git.
+- Admin routes require an account created with `npm run create:admin`.
+- Keep credentials and `.env` files private.
+- Login attempts are limited to 10 per IP per 15 minutes; signup attempts are limited to 5 per IP per 15 minutes. The current limiter is in-memory and intended for a single server instance; use a shared store (for example Redis) before running multiple API replicas.
+- Configure `CORS_ORIGINS` with the deployed frontend origin(s) when the frontend and API are hosted on different domains. Same-origin deployments need no CORS allowlist.
