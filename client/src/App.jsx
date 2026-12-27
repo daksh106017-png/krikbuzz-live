@@ -204,9 +204,9 @@ async function submitPrediction() {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          innings: match.innings,
-          over: currentOver,
-          bucket: predictionBucket
+          innings: Number(match.innings),
+          over: Number(currentOver),
+          bucket: Number(predictionBucket)
         })
       }
     );
@@ -266,7 +266,7 @@ async function loadMyPrediction() {
 
     const data = await response.json();
 
-    setPredictionBucket(data.prediction);
+    setPredictionBucket(data.prediction === null ? 0 : Number(data.prediction));
     if (data.prediction !== null) {
       setPredictionSubmittedKey(`${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`);
     }
@@ -991,6 +991,8 @@ socket.onclose = () => {
       hasSubmittedCurrentPrediction ||
       !match ||
       match.legalBalls % 6 !== 0 ||
+      match.legalBalls >= 120 ||
+      match.wickets >= 10 ||
       match.status !== "live"
     }
   >
