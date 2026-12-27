@@ -30,7 +30,8 @@ export function buildDemoScorecard(balls = [], battingTeam = "India") {
     const runs = Number(ball.runs) || 0;
 
     batter.runs += runs;
-    if (ball.legal !== false) batter.balls += 1;
+    const isLegal = ball.legal === undefined ? true : Boolean(ball.legal);
+    if (isLegal) batter.balls += 1;
     if (runs === 4) batter.fours += 1;
     if (runs === 6) batter.sixes += 1;
 
@@ -48,7 +49,7 @@ export function buildDemoScorecard(balls = [], battingTeam = "India") {
       [strikerIndex, nonStrikerIndex] = [nonStrikerIndex, strikerIndex];
     }
 
-    if (ball.legal !== false) bowler.balls += 1;
+    if (isLegal) bowler.balls += 1;
     bowler.runs += runs;
   });
 
@@ -58,9 +59,9 @@ export function buildDemoScorecard(balls = [], battingTeam = "India") {
     batting[Math.min(nonStrikerIndex, batting.length - 1)]
   ];
   const lastBall = orderedBalls.at(-1);
-  const currentBowler = bowling[
-    lastBall ? Math.floor(Number(lastBall.over || 0)) % bowling.length : 0
-  ];
+  const currentBowler = lastBall
+    ? bowling[Math.floor(Number(lastBall.over || 0)) % bowling.length]
+    : null;
   const lastWicketIndex = orderedBalls.map((ball) => Boolean(ball.wicket)).lastIndexOf(true);
   const partnershipBalls = orderedBalls.slice(lastWicketIndex + 1);
 

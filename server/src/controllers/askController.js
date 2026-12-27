@@ -12,7 +12,7 @@ export async function askMatch(req, res) {
   if (!match) return res.status(404).json({ error: "Match not found" });
 
   const balls = db.prepare(`
-    SELECT innings, over_number, ball_in_over, runs, wicket, legal, batting_team, seq
+    SELECT innings, over_number AS over, ball_in_over AS ballInOver, runs, wicket, legal, batting_team AS battingTeam, seq
     FROM balls WHERE match_id = ? AND cycle = ? ORDER BY seq ASC
   `).all(req.params.id, match.cycle);
 
@@ -91,6 +91,10 @@ export async function askMatch(req, res) {
     return res.json({ answer: `${topScorer.name} (${topScorer.team}) is the leading demo scorer with ${topScorer.runs} runs from ${topScorer.balls} balls in innings ${topScorer.innings}.` });
   }
 
+  if (mentionedBowler && /wicket|bowling|over|economy|run|figure|how many/i.test(q)) {
+    return res.json({ answer: `${mentionedBowler.name} (${mentionedBowler.team}) has ${mentionedBowler.balls ? `${Math.floor(mentionedBowler.balls / 6)}.${mentionedBowler.balls % 6} overs` : "not bowled yet}, ${mentionedBowler.runs} runs conceded and ${mentionedBowler.wickets} wickets in this demo match.` });
+  }
+
   if (mentionedBatter && /run|score|batt|out|strike rate|how many/i.test(q)) {
     return res.json({ answer: `${mentionedBatter.name} (${mentionedBatter.team}) has ${mentionedBatter.runs} runs from ${mentionedBatter.balls} balls, with ${mentionedBatter.fours} fours and ${mentionedBatter.sixes} sixes in this demo innings. ${mentionedBatter.out ? "The batter is out." : "The batter is not out."}` });
   }
@@ -99,10 +103,6 @@ export async function askMatch(req, res) {
     const batters = currentScorecard?.currentBatters || [];
     if (!batters.length) return res.json({ answer: "The current innings has ended; no batters are at the crease." });
     return res.json({ answer: `At the crease: ${batters.map((player) => `${player.name} (${player.runs} off ${player.balls})`).join(" and ")}.` });
-  }
-
-  if (mentionedBowler && /wicket|bowling|over|economy|run|figure|how many/i.test(q)) {
-    return res.json({ answer: `${mentionedBowler.name} (${mentionedBowler.team}) has ${mentionedBowler.balls ? `${Math.floor(mentionedBowler.balls / 6)}.${mentionedBowler.balls % 6} overs` : "not bowled yet}, ${mentionedBowler.runs} runs conceded and ${mentionedBowler.wickets} wickets in this demo match.` });
   }
 
   if (/current bowler|who is bowling|bowler now/i.test(q)) {

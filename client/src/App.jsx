@@ -385,11 +385,7 @@ async function controlMatch(action) {
       throw new Error(data.error || "Admin action failed.");
     }
 
-    setMatch((previous) => ({
-      ...(previous || {}),
-      ...data.match,
-      balls: action === "reset" ? [] : (previous?.balls || [])
-    }));
+    setMatch(data.match);
 
     if (action === "reset") {
       setCommentary([]);
