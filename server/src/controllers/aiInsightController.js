@@ -41,30 +41,26 @@ function buildMatchSnapshot() {
 }
 
 function extractOutputText(payload) {
-  if (typeof payload.output_text === "string" && payload.output_text.trim()) {
-    return payload.output_text.trim();
+  const content = payload.choices?.[0]?.message?.content;
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .filter((part) => part.type === "text" && typeof part.text === "string")
+      .map((part) => part.text)
+      .join("\n")
+      .trim();
   }
-
-  const chunks = [];
-  for (const item of payload.output || []) {
-    if (item.type !== "message") continue;
-    for (const part of item.content || []) {
-      if (part.type === "output_text" && typeof part.text === "string") {
-        chunks.push(part.text);
-      }
-    }
-  }
-  return chunks.join("\n").trim();
+  return "";
 }
 
 export async function generateAiInsight(req, res) {
   res.set("Cache-Control", "no-store");
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     return res.status(503).json({
       code: "AI_NOT_CONFIGURED",
-      message: "AI insights are not configured yet. Add OPENAI_API_KEY to the backend environment and restart the server."
+      message: "AI insights are not configured yet. Add GROQ_API_KEY to the backend environment and restart the server."
     });
   }
 
@@ -79,7 +75,7 @@ export async function generateAiInsight(req, res) {
   }
 
   try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + apiKey,
@@ -87,17 +83,25 @@ export async function generateAiInsight(req, res) {
       },
       signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-6.3-astra",
-        store: false,
-        max_output_tokens: 180,
-        instructions: "You are Krikbuzz Live's cricket match analyst. Analyse only the supplied structured match data. Do not invent players, pitch conditions, weather, injuries, match events, or statistics. Clearly distinguish observed facts from cautious interpretation. If the sample is small, say so. Give a concise, useful insight in 70 to 110 words: describe the current situation, recent momentum, and one sensible thing to watch next. Do not present certainty or betting advice.",
-        input: "Analyse this demo cricket match snapshot. Treat every number as authoritative and do not add facts not present in the data:\n" + JSON.stringify(snapshot)
+        model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
+        temperature: 0.4,
+        max_completion_tokens: 220,
+        messages: [
+          {
+            role: "system",
+            content: "You are Krikbuzz Live's cricket match analyst. Analyse only the supplied structured match data. Do not invent players, pitch conditions, weather, injuries, match events, or statistics. Clearly distinguish observed facts from cautious interpretation. If the sample is small, say so. Give a concise, useful insight in 70 to 110 words: describe the current situation, recent momentum, and one sensible thing to watch next. Do not present certainty or betting advice."
+          },
+          {
+            role: "user",
+            content: "Analyse this demo cricket match snapshot. Treat every number as authoritative and do not add facts not present in the data:\n" + JSON.stringify(snapshot)
+          }
+        ]
       })
     });
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      console.error("OpenAI Responses API error:", response.status, payload.error?.type || "unknown");
+      console.error("Groq Chat Completions API error:", response.status, payload.error?.code || payload.error?.type || "unknown");
       return res.status(502).json({
         code: "AI_PROVIDER_ERROR",
         message: "The AI analyst could not complete the request. Please try again shortly."
