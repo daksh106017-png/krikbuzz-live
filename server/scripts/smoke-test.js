@@ -218,20 +218,23 @@ const prediction = await request("/api/matches/demo/predictions", {
 assert.equal(prediction.response.status, 201);
 
 // Numeric values serialized as strings are normalized safely by the API.
+// A second submission for the same still-upcoming over updates the existing choice.
 const stringPrediction = await request("/api/matches/demo/predictions", {
   method: "POST",
   token: fanToken,
   body: JSON.stringify({ innings: "1", over: "1", bucket: "2" })
 });
-assert.equal(stringPrediction.response.status, 409, "A normalized duplicate should hit duplicate protection");
+assert.equal(stringPrediction.response.status, 201);
+assert.equal(Number(stringPrediction.data.prediction), 2);
 
-const duplicatePrediction = await request("/api/matches/demo/predictions", {
+const updatedPrediction = await request("/api/matches/demo/predictions", {
   method: "POST",
   token: fanToken,
   body: JSON.stringify({ innings: 1, over: 1, bucket: 1 })
 });
-assert.equal(duplicatePrediction.response.status, 409);
-console.log("PASS prediction submission and duplicate protection");
+assert.equal(updatedPrediction.response.status, 201);
+assert.equal(Number(updatedPrediction.data.prediction), 1);
+console.log("PASS prediction submission and updating an existing upcoming-over choice");
 
 const leaderboard = await request("/api/matches/demo/leaderboard");
 assert.equal(leaderboard.response.status, 200);
