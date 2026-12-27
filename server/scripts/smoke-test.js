@@ -163,6 +163,20 @@ const fanToken = signup.data.token;
 assert.ok(fanToken);
 console.log("PASS fan signup");
 
+for (let attempt = 0; attempt < 4; attempt += 1) {
+  const rejectedSignup = await request("/api/auth/signup", {
+    method: "POST",
+    body: JSON.stringify({ username: "x", email: "invalid", password: "short" })
+  });
+  assert.equal(rejectedSignup.response.status, 400);
+}
+const rateLimitedSignup = await request("/api/auth/signup", {
+  method: "POST",
+  body: JSON.stringify({ username: "x", email: "invalid", password: "short" })
+});
+assert.equal(rateLimitedSignup.response.status, 429);
+console.log("PASS signup rate limiting");
+
 const fanMe = await request("/api/auth/me", { token: fanToken });
 assert.equal(fanMe.response.status, 200);
 assert.equal(fanMe.data.user.role, "fan");
