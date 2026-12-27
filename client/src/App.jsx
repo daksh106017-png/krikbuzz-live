@@ -14,7 +14,7 @@ const initialResetToken = new URLSearchParams(window.location.search).get("reset
 const [authMode, setAuthMode] = useState(initialResetToken ? "reset-password" : "login");
 const [showAuth, setShowAuth] = useState(Boolean(initialResetToken));
 const [passwordResetToken, setPasswordResetToken] = useState(initialResetToken);
-const [confirmPassword, setConfirmPassword] = useState("");
+const [confirmPassword, setConfirmPassword] = useState("");\nconst [signupOtp, setSignupOtp] = useState("");
 const [authUser, setAuthUser] = useState(null);
 const [authMessage, setAuthMessage] = useState("");
 const [authLoading, setAuthLoading] = useState(false);
