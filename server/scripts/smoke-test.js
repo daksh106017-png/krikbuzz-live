@@ -266,7 +266,7 @@ const chatMessage = await chatReceived;
 fanSocket.close();
 await assert.rejects(
   openSocket(`/ws?matchId=demo&since=0&ticket=${encodeURIComponent(wsTicketResponse.data.ticket)}`),
-  "A consumed WebSocket ticket must not be reusable"
+  /401/
 );
 console.log("PASS authenticated WebSocket fan chat and one-time ticket enforcement");
 
