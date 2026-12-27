@@ -379,10 +379,26 @@ useEffect(() => {
       if (cancelled) return;
 
       const history = ballsData.balls || [];
+      lastSeq = history.reduce(
+        (highest, ball) => Math.max(highest, Number(ball.seq) || 0),
+        0
+      );
 
-      lastSeq = history.length
-        ? Math.max(...history.map(ball => ball.seq))
-        : 0;
+      // Re-read the match after loading history so the initial score and
+      // the WebSocket replay cursor describe the same point in time.
+      const latestMatchResponse = await fetch("/api/matches", {
+        cache: "no-store"
+      });
+      if (!latestMatchResponse.ok) {
+        throw new Error("Could not refresh match status");
+      }
+      const latestMatches = await latestMatchResponse.json();
+      if (cancelled || !latestMatches.length) return;
+
+      const currentMatch = latestMatches[0];
+      setMatch({ ...currentMatch, balls: history });
+      setCommentary(history.slice(-8).reverse());
+      setServerStatus("Connected");
 
       
 
@@ -433,7 +449,14 @@ socketRef.current = socket;
 socket.onmessage = (event) => {
   if (cancelled) return;
 
-  const data = JSON.parse(event.data);
+  let data;
+  try {
+    data = JSON.parse(event.data);
+  } catch (error) {
+    console.error("Invalid WebSocket message:", error);
+    return;
+  }
+
   // Admin deleted an individual chat message
 if (data.type === "chat_message_deleted") {
   setChatMessages(previous =>
@@ -860,7 +883,6 @@ socket.onclose = () => {
     disabled={
       predictionLoading ||
       !match ||
-      !match.legalBalls ||
       match.legalBalls % 6 !== 0 ||
       match.status !== "live"
     }
