@@ -87,8 +87,9 @@ export async function answerWithMatchContext(question, context) {
     if (!answer) return "I can't answer that from the available match data.";
     // Prevent unsupported numeric claims: every number in the answer must occur in the supplied facts.
     const factText = JSON.stringify(context);
+    const supportedNumbers = new Set(factText.match(/\b\d+(?:\.\d+)?\b/g) || []);
     const numbers = answer.match(/\b\d+(?:\.\d+)?\b/g) || [];
-    if (numbers.some((number) => !factText.includes(number))) {
+    if (numbers.some((number) => !supportedNumbers.has(number))) {
       return "I can't verify that from the available match data.";
     }
     return answer;
