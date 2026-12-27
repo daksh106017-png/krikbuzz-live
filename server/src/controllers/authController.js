@@ -1,17 +1,27 @@
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import db from "../config/database.js";
+import {
+  findAuthUser,
+  findLegacyUser,
+  importLegacyUser,
+  createAuthUser,
+  syncLocalAuthUser,
+  getPasswordResetUser,
+  createPasswordResetToken,
+  deletePasswordResetToken,
+  findValidPasswordResetToken,
+  completePasswordReset
+} from "../config/authStore.js";
 
 function createToken(user) {
   return jwt.sign(
-    { id: user.id, username: user.username, role: user.role },
+    { id: Number(user.id), username: user.username, role: user.role },
     process.env.JWT_SECRET,
     { expiresIn: "7d" }
   );
 }
 
-// USER SIGNUP: create the account immediately; email verification is only used for password recovery.
 export async function signup(req, res) {
   try {
     const username = req.body?.name ?? req.body?.username;
@@ -30,27 +40,24 @@ export async function signup(req, res) {
     if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
       return res.status(400).json({ error: "Password must contain 8–72 characters/UTF-8 bytes" });
     }
-    if (db.prepare("SELECT id FROM users WHERE email = ?").get(cleanEmail)) {
+    if (await findAuthUser(cleanEmail)) {
       return res.status(409).json({ error: "This email address is already registered" });
     }
     const passwordHash = await bcrypt.hash(password, 12);
-    const result = db.prepare(
-      "INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, 'fan')"
-    ).run(cleanUsername, cleanEmail, passwordHash);
-    const user = {
-      id: Number(result.lastInsertRowid),
+    const user = await createAuthUser({
       username: cleanUsername,
-      name: cleanUsername,
       email: cleanEmail,
+      password_hash: passwordHash,
       role: "fan"
-    };
+    });
+    const safeUser = { id: Number(user.id), username: user.username, name: user.username, email: user.email, role: user.role };
     return res.status(201).json({
       message: "Account created successfully. Welcome to Krikbuzz Live!",
-      token: createToken(user),
-      user
+      token: createToken(safeUser),
+      user: safeUser
     });
   } catch (error) {
-    if (error?.code === "SQLITE_CONSTRAINT_UNIQUE") {
+    if (error?.code === "23505" || error?.code === "SQLITE_CONSTRAINT_UNIQUE") {
       return res.status(409).json({ error: "This email address is already registered" });
     }
     console.error("Signup error:", error);
@@ -58,70 +65,40 @@ export async function signup(req, res) {
   }
 }
 
-// USER LOGIN
 export async function login(req, res) {
   try {
-    const { email, password } = req.body;
-
-    if (
-      typeof email !== "string" ||
-      typeof password !== "string" ||
-      !email.trim() ||
-      !password
-    ) {
-      return res.status(400).json({
-        error: "Email and password are required"
-      });
+    const { email, password } = req.body || {};
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
+      return res.status(400).json({ error: "Email and password are required" });
     }
-
     const cleanEmail = email.trim().toLowerCase();
+    let user = await findAuthUser(cleanEmail);
 
-    const user = db.prepare(
-      "SELECT * FROM users WHERE email = ?"
-    ).get(cleanEmail);
-
+    // If the old Render SQLite file still exists, import a matching legacy account
+    // once, preserving its user id, password hash and admin/fan role.
     if (!user) {
-      return res.status(401).json({
-        error: "Invalid email or password"
-      });
+      const legacyUser = findLegacyUser(cleanEmail);
+      if (legacyUser && await bcrypt.compare(password, legacyUser.password_hash)) {
+        user = await importLegacyUser(legacyUser);
+      }
     }
-
-    const passwordMatches = await bcrypt.compare(
-      password,
-      user.password_hash
-    );
-
-    if (!passwordMatches) {
-      return res.status(401).json({
-        error: "Invalid email or password"
-      });
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({ error: "Invalid email or password" });
     }
-
+    await syncLocalAuthUser(user);
     const safeUser = {
-      id: user.id,
+      id: Number(user.id),
       username: user.username,
       name: user.username,
       email: user.email,
       role: user.role
     };
-
-    const token = createToken(safeUser);
-
-    return res.json({
-      message: "Login successful",
-      token,
-      user: safeUser
-    });
-
+    return res.json({ message: "Login successful", token: createToken(safeUser), user: safeUser });
   } catch (error) {
     console.error("Login error:", error);
-
-    return res.status(500).json({
-      error: "Unable to login"
-    });
+    return res.status(500).json({ error: "Unable to login" });
   }
 }
-
 
 export async function requestPasswordReset(req, res) {
   const cleanEmail = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
@@ -134,26 +111,25 @@ export async function requestPasswordReset(req, res) {
     return res.status(503).json({ error: "Password reset email is not configured yet. Please try again later." });
   }
   try {
-    const user = db.prepare("SELECT id, username, email FROM users WHERE email = ?").get(cleanEmail);
+    const user = await getPasswordResetUser(cleanEmail);
     if (user) {
       const rawToken = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(rawToken).digest("hex");
       const resetLink = `${frontendUrl.replace(/\/+$/, "")}/?resetToken=${rawToken}`;
       const safeUsername = user.username.replace(/[&<>"']/g, "");
-      db.transaction(() => {
-        db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ? OR expires_at <= CURRENT_TIMESTAMP").run(user.id);
-        db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+30 minutes'))").run(user.id, tokenHash);
-      })();
+      await createPasswordResetToken(user.id, tokenHash);
       const emailResponse = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          from: EMAIL_FROM, to: [user.email], subject: "Reset your Krikbuzz Live password",
+          from: EMAIL_FROM,
+          to: [user.email],
+          subject: "Reset your Krikbuzz Live password",
           html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#111"><h2>Reset your Krikbuzz Live password</h2><p>Hello ${safeUsername},</p><p>We received a request to create a new password for your account.</p><p><a href="${resetLink}" style="display:inline-block;padding:12px 20px;background:#20d78a;color:#00140b;text-decoration:none;border-radius:8px;font-weight:bold">Create a new password</a></p><p>This link expires in 30 minutes and can be used only once. If you did not request this, you can ignore this email.</p></div>`
         })
       });
       if (!emailResponse.ok) {
-        db.prepare("DELETE FROM password_reset_tokens WHERE token_hash = ?").run(tokenHash);
+        await deletePasswordResetToken(tokenHash);
         throw new Error(`Email provider returned ${emailResponse.status}: ${(await emailResponse.text()).slice(0, 300)}`);
       }
     }
@@ -174,16 +150,12 @@ export async function resetPassword(req, res) {
   }
   try {
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    const resetRecord = db.prepare("SELECT id, user_id FROM password_reset_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP").get(tokenHash);
+    const resetRecord = await findValidPasswordResetToken(tokenHash);
     if (!resetRecord) {
       return res.status(400).json({ error: "This password reset link is invalid or expired. Request a new one." });
     }
     const passwordHash = await bcrypt.hash(password, 12);
-    db.transaction(() => {
-      db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, resetRecord.user_id);
-      db.prepare("UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE id = ?").run(resetRecord.id);
-      db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ? AND id != ?").run(resetRecord.user_id, resetRecord.id);
-    })();
+    await completePasswordReset(resetRecord, passwordHash);
     return res.json({ message: "Your password has been changed. You can now log in." });
   } catch (error) {
     console.error("Password reset completion error:", error);
