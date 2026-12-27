@@ -191,11 +191,12 @@ const signup = await request("/api/auth/signup", {
   method: "POST",
   body: JSON.stringify({
     username: "CI Fan",
-    email: fanEmail,
+    email: "ci-fan@example.com",
     password: fanPassword
   })
 });
-assert.ok([202, 503].includes(signup.response.status));
+assert.equal(signup.response.status, 400);
+assert.match(signup.data.error, /gmail/i);
 const fanPasswordHash = await bcrypt.hash(fanPassword, 12);
 db.prepare("INSERT INTO users (username, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'fan', 1)").run("CI Fan", fanEmail, fanPasswordHash);
 const fanLogin = await request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: fanEmail, password: fanPassword }) });
