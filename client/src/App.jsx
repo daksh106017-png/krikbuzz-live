@@ -791,9 +791,6 @@ socket.onclose = () => {
   }, [currentPredictionKey, match?.id, authUser?.id]);
 
   const firstInningsBalls = (match?.balls || []).filter(ball => ball.innings === 1);
-  const currentInningsBalls = (match?.balls || []).filter(
-    (ball) => Number(ball.innings) === Number(match?.innings)
-  );
   const battingRoster = match?.battingTeam === "India"
     ? ["Rohit Sharma", "Shubman Gill", "Virat Kohli", "Suryakumar Yadav", "Hardik Pandya", "Ravindra Jadeja", "KL Rahul", "Axar Patel", "Jasprit Bumrah", "Kuldeep Yadav", "Mohammed Siraj"]
     : ["Travis Head", "David Warner", "Mitchell Marsh", "Steve Smith", "Glenn Maxwell", "Marcus Stoinis", "Alex Carey", "Pat Cummins", "Mitchell Starc", "Adam Zampa", "Josh Hazlewood"];
