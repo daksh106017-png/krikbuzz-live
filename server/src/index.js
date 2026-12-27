@@ -12,6 +12,11 @@ import predictionRoutes from "./routes/predictionRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import aiInsightRoutes from "./routes/aiInsightRoutes.js";
 import { consumeWebSocketTicket } from "./utils/wsTickets.js";
+import { authenticateToken, requireRole } from "./middleware/authMiddleware.js";
+import { askMatch } from "./controllers/askController.js";
+import { postChatMessage } from "./controllers/chatController.js";
+import { generateBall } from "./simulator/matchSimulator.js";
+import { generateBallCommentary } from "./services/aiService.js";
 import {
   getMatchData,
   getBallsSince,
@@ -46,6 +51,21 @@ app.use("/api/auth", authRoutes);
 app.use("/api/matches", predictionRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/matches", aiInsightRoutes);
+
+app.post("/api/matches/:id/ask", askMatch);
+app.post("/api/matches/:id/chat", authenticateToken, (req, res) => postChatMessage(req, res, wss.clients));
+app.post("/api/matches/:id/simulate", authenticateToken, requireRole("admin"), (req, res) => {
+  if (req.params.id !== "demo") return res.status(404).json({ error: "Match not found" });
+  const ball = generateBall();
+  if (!ball) return res.status(409).json({ error: "The simulator is paused or the match is transitioning." });
+  broadcastBall(ball);
+  generateBallCommentary(ball).then((commentary) => {
+    if (!commentary) return;
+    db.prepare("UPDATE balls SET commentary = ? WHERE match_id = ? AND seq = ?").run(commentary, "demo", ball.seq);
+    matchEvents.emit("update", { type: "commentary_update", seq: ball.seq, commentary });
+  }).catch((error) => console.warn("Commentary update failed:", error.message));
+  return res.status(201).json({ ball });
+});
 // HTTP server
 const server = createServer(app);
 
