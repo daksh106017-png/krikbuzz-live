@@ -1105,3 +1105,13 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .score-details { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .recent-over { padding: 18px; }
 }
+
+/* Give the Match Assistant and ball-by-ball commentary clear separation. */
+.commentary-section {
+  margin-block: 46px;
+}
+@media (max-width: 600px) {
+  .commentary-section {
+    margin-block: 34px;
+  }
+}
