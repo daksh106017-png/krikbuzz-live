@@ -85,7 +85,7 @@ export async function generateAiInsight(req, res) {
       body: JSON.stringify({
         model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
         temperature: 0.4,
-        // GPT-OSS spends part of its completion budget on reasoning. Give it enough\n        // room for both reasoning and the user-facing analysis, with low effort.\n        max_completion_tokens: 1024,\n        reasoning_effort: "low",\n        include_reasoning: false,
+        // GPT-OSS spends part of its completion budget on reasoning.\n        // Reserve enough room for both reasoning and the user-facing analysis.\n        max_completion_tokens: 1024,\n        reasoning_effort: "low",\n        include_reasoning: false,
         messages: [
           {
             role: "system",
