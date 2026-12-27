@@ -631,8 +631,11 @@ socket.onclose = () => {
     }
   };
 }, [authUser?.id]);
+  const upcomingPredictionOver = match
+    ? Math.floor(match.legalBalls / 6) + (match.legalBalls % 6 === 0 ? 1 : 2)
+    : null;
   const currentPredictionKey = match
-    ? `${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`
+    ? `${match.innings}:${upcomingPredictionOver}`
     : null;
   const hasSubmittedCurrentPrediction = predictionSubmittedKey === currentPredictionKey;
 
@@ -687,8 +690,10 @@ socket.onclose = () => {
 
         if (data.prediction !== null && data.prediction !== undefined) {
           setPredictionBucket(Number(data.prediction));
-          setPredictionSubmittedKey(currentPredictionKey);
-          setPredictionMessage("Prediction already submitted for this over.");
+          const savedOver = Number(data.over || upcomingPredictionOver);
+          const savedInnings = Number(data.innings || match.innings);
+          setPredictionSubmittedKey(`${savedInnings}:${savedOver}`);
+          setPredictionMessage(`Prediction already submitted for over ${savedOver}.`);
         }
       } catch (error) {
         if (!cancelled) console.error("Saved prediction error:", error);
@@ -876,13 +881,7 @@ socket.onclose = () => {
               : (match?.innings === 2 && match.runs >= firstInningsScore.runs + 1
                   ? `${match.team2} WIN! Target chased down.`
                   : match?.balls?.length
-                    ? (match.balls[match.balls.length - 1].wicket
-                        ? `WICKET! ${match.battingTeam} lose a wicket.`
-                        : match.balls[match.balls.length - 1].runs === 6
-                          ? `SIX! ${match.battingTeam} clear the boundary.`
-                          : match.balls[match.balls.length - 1].runs === 4
-                            ? `FOUR! ${match.battingTeam} find the rope.`
-                            : `${match.battingTeam} keep the scoreboard moving.`)
+                    ? `${match.balls[match.balls.length - 1].over}.${match.balls[match.balls.length - 1].ballInOver} · ${match.battingTeam} ${match.runs}/${match.wickets} — ${match.balls[match.balls.length - 1].commentary || (match.balls[match.balls.length - 1].wicket ? "Wicket!" : `${match.balls[match.balls.length - 1].runs} run${match.balls[match.balls.length - 1].runs === 1 ? "" : "s"} scored.`)}`
                     : "THE MATCH IS LIVE · EVERY BALL COUNTS")}
           </p>
 
