@@ -122,20 +122,22 @@ function generateBall() {
   if (!match || simulatorPaused) return null;
 
   if (match.status === "completed") {
-    db.prepare(`
-      UPDATE matches
-      SET status = 'live',
-          innings = 1,
-          batting_team = team1,
-          runs = 0,
-          wickets = 0,
-          legal_balls = 0
-      WHERE id = ?
-    `).run("demo");
+    const startNewMatch = db.transaction(() => {
+      db.prepare("DELETE FROM balls WHERE match_id = ?").run("demo");
+      db.prepare("DELETE FROM predictions WHERE match_id = ?").run("demo");
+      db.prepare(`
+        UPDATE matches
+        SET status = 'live',
+            innings = 1,
+            batting_team = team1,
+            runs = 0,
+            wickets = 0,
+            legal_balls = 0
+        WHERE id = ?
+      `).run("demo");
+    });
 
-    db.prepare(`
-      DELETE FROM predictions WHERE match_id = ?
-    `).run("demo");
+    startNewMatch();
 
     console.log("New demo match started! India is batting.");
     match = getMatchData();
