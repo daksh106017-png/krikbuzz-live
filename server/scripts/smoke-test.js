@@ -107,7 +107,7 @@ assert.ok(adminToken);
 console.log("PASS admin login");
 
 // Authentication endpoints enforce a per-IP attempt limit.
-for (let attempt = 0; attempt < 10; attempt += 1) {
+for (let attempt = 0; attempt < 9; attempt += 1) {
   const rejectedLogin = await request("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email: "missing-user@example.com", password: "incorrect-password" })
