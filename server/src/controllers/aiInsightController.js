@@ -2,6 +2,7 @@ import { getMatchData, getBallsSince } from "../simulator/matchSimulator.js";
 
 const CACHE_TTL_MS = 45_000;
 let cachedInsight = null;
+let groqCooldownUntil = 0;
 
 function buildMatchSnapshot() {
   const match = getMatchData();
@@ -53,6 +54,41 @@ function extractOutputText(payload) {
   return "";
 }
 
+function buildRateLimitFallback(snapshot) {
+  const rate = Number(snapshot.runRate);
+  const rateText = Number.isFinite(rate) ? rate.toFixed(2) : "not available";
+  const recent = snapshot.recent;
+  const recentSummary = recent.deliveries
+    ? `In the latest ${recent.deliveries} recorded deliveries, ${snapshot.battingTeam} scored ${recent.runs} runs, lost ${recent.wickets} wickets and hit ${recent.boundaries} boundaries.`
+    : "There are not enough recorded deliveries yet to assess recent momentum.";
+  const chaseSummary = snapshot.innings === 2
+    ? ` The first-innings score was ${snapshot.firstInningsScore}, leaving a target of ${snapshot.chaseTarget}.`
+    : "";
+
+  return `The AI provider is temporarily rate-limited, so this is a live-data summary rather than an AI-generated analysis. ${snapshot.battingTeam} are ${snapshot.score} after ${snapshot.overs} overs, scoring at ${rateText} runs per over.${chaseSummary} ${recentSummary} Watch the next few deliveries to see whether the scoring rate changes and wickets are preserved.`;
+}
+
+function makeInsightValue(snapshot, insight, source) {
+  return {
+    insight: insight.slice(0, 1800),
+    source,
+    generatedAt: new Date().toISOString(),
+    snapshot: {
+      battingTeam: snapshot.battingTeam,
+      score: snapshot.score,
+      overs: snapshot.overs,
+      innings: snapshot.innings,
+      lastBallSeq: snapshot.lastBallSeq
+    }
+  };
+}
+
+function sendRateLimitFallback(res, snapshot, cacheKey) {
+  const value = makeInsightValue(snapshot, buildRateLimitFallback(snapshot), "match-data-fallback");
+  cachedInsight = { key: cacheKey, createdAt: Date.now(), value };
+  return res.json(value);
+}
+
 export async function generateAiInsight(req, res) {
   res.set("Cache-Control", "no-store");
 
@@ -72,6 +108,10 @@ export async function generateAiInsight(req, res) {
   const cacheKey = JSON.stringify(snapshot);
   if (cachedInsight && cachedInsight.key === cacheKey && Date.now() - cachedInsight.createdAt < CACHE_TTL_MS) {
     return res.json(cachedInsight.value);
+  }
+
+  if (Date.now() < groqCooldownUntil) {
+    return sendRateLimitFallback(res, snapshot, cacheKey);
   }
 
   try {
@@ -106,6 +146,14 @@ export async function generateAiInsight(req, res) {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       console.error("Groq Chat Completions API error:", response.status, payload.error?.code || payload.error?.type || "unknown");
+      if (response.status === 429) {
+        const retryAfterSeconds = Number(response.headers.get("retry-after"));
+        const cooldownMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? Math.min(retryAfterSeconds * 1000, 5 * 60 * 1000)
+          : 60 * 1000;
+        groqCooldownUntil = Date.now() + cooldownMs;
+        return sendRateLimitFallback(res, snapshot, cacheKey);
+      }
       return res.status(502).json({
         code: "AI_PROVIDER_ERROR",
         message: "The AI analyst could not complete the request. Please try again shortly."
@@ -127,17 +175,7 @@ export async function generateAiInsight(req, res) {
       });
     }
 
-    const value = {
-      insight: insight.slice(0, 1800),
-      generatedAt: new Date().toISOString(),
-      snapshot: {
-        battingTeam: snapshot.battingTeam,
-        score: snapshot.score,
-        overs: snapshot.overs,
-        innings: snapshot.innings,
-        lastBallSeq: snapshot.lastBallSeq
-      }
-    };
+    const value = makeInsightValue(snapshot, insight, "groq");
     cachedInsight = { key: cacheKey, createdAt: Date.now(), value };
     return res.json(value);
   } catch (error) {
