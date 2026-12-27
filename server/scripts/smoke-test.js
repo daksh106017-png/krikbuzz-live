@@ -238,7 +238,15 @@ assert.equal(leaderboard.response.status, 200);
 assert.ok(leaderboard.data.leaderboard.some((entry) => entry.username === "CI Fan"));
 console.log("PASS leaderboard");
 
-const fanSocket = await openSocket(`/ws?matchId=demo&since=0&token=${encodeURIComponent(fanToken)}`);
+const wsTicketResponse = await request("/api/auth/ws-ticket", {
+  method: "POST",
+  token: fanToken
+});
+assert.equal(wsTicketResponse.response.status, 201);
+assert.ok(wsTicketResponse.data.ticket);
+console.log("PASS authenticated one-time WebSocket ticket issuance");
+
+const fanSocket = await openSocket(`/ws?matchId=demo&since=0&ticket=${encodeURIComponent(wsTicketResponse.data.ticket)}`);
 const invalidChatReceived = waitForWebSocketMessage(
   fanSocket,
   (message) => message.type === "chat_error" && message.message === "Message must be plain text."
@@ -256,7 +264,11 @@ fanSocket.send(JSON.stringify({
 }));
 const chatMessage = await chatReceived;
 fanSocket.close();
-console.log("PASS authenticated WebSocket fan chat");
+await assert.rejects(
+  openSocket(`/ws?matchId=demo&since=0&ticket=${encodeURIComponent(wsTicketResponse.data.ticket)}`),
+  /401/
+);
+console.log("PASS authenticated WebSocket fan chat and one-time ticket enforcement");
 
 const chatHistory = await request("/api/chat/history");
 assert.ok(chatHistory.data.messages.some((message) => message.id === chatMessage.id));
