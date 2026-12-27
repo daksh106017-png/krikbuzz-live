@@ -15,7 +15,7 @@ const [authMode, setAuthMode] = useState(initialResetToken ? "reset-password" : 
 const [showAuth, setShowAuth] = useState(Boolean(initialResetToken));
 const [passwordResetToken, setPasswordResetToken] = useState(initialResetToken);
 const [confirmPassword, setConfirmPassword] = useState("");
-const [signupOtp, setSignupOtp] = useState("");\nconst [signupOtp, setSignupOtp] = useState("");
+const [signupOtp, setSignupOtp] = useState("");
 const [authUser, setAuthUser] = useState(null);
 const [authMessage, setAuthMessage] = useState("");
 const [authLoading, setAuthLoading] = useState(false);
