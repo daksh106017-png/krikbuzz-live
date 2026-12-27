@@ -418,36 +418,6 @@ useEffect(() => {
 
       
 
-const savedPredictionToken = localStorage.getItem("krikbuzz_token");
-
-if (savedPredictionToken) {
-  try {
-    const predictionResponse = await fetch(
-      `/api/matches/${currentMatch.id}/predictions/me`,
-      {
-        headers: {
-          Authorization: `Bearer ${savedPredictionToken}`
-        }
-      }
-    );
-
-    if (predictionResponse.ok) {
-      const predictionData = await predictionResponse.json();
-
-      if (!cancelled) {
-        setPredictionBucket(predictionData.prediction);
-        if (predictionData.prediction !== null) {
-          setPredictionSubmittedKey(`${currentMatch.innings}:${Math.floor(currentMatch.legalBalls / 6) + 1}`);
-        }
-      }
-    }
-  } catch (error) {
-    console.error("Could not restore prediction:", error);
-  }
-}
-
-
-
       const protocol =
         window.location.protocol === "https:" ? "wss:" : "ws:";
 
@@ -631,6 +601,45 @@ socket.onclose = () => {
     ? `${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`
     : null;
   const hasSubmittedCurrentPrediction = predictionSubmittedKey === currentPredictionKey;
+
+  useEffect(() => {
+    let cancelled = false;
+    const token = localStorage.getItem("krikbuzz_token");
+
+    if (!currentPredictionKey || !match || !token) {
+      setPredictionBucket(0);
+      setPredictionSubmittedKey(null);
+      setPredictionMessage("");
+      return undefined;
+    }
+
+    setPredictionBucket(0);
+    setPredictionSubmittedKey(null);
+    setPredictionMessage("");
+
+    async function restorePredictionForCurrentOver() {
+      try {
+        const response = await fetch(
+          `/api/matches/${match.id}/predictions/me`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!response.ok) throw new Error("Could not load saved prediction");
+        const data = await response.json();
+        if (cancelled) return;
+
+        if (data.prediction !== null && data.prediction !== undefined) {
+          setPredictionBucket(Number(data.prediction));
+          setPredictionSubmittedKey(currentPredictionKey);
+          setPredictionMessage("Prediction already submitted for this over.");
+        }
+      } catch (error) {
+        if (!cancelled) console.error("Saved prediction error:", error);
+      }
+    }
+
+    restorePredictionForCurrentOver();
+    return () => { cancelled = true; };
+  }, [currentPredictionKey, match?.id, authUser?.id]);
 
   const firstInningsBalls = (match?.balls || []).filter(ball => ball.innings === 1);
   const firstInningsScore = firstInningsBalls.reduce(
