@@ -40,13 +40,11 @@ export function submitPrediction(req, res) {
     }
 
     // Predictions use 1-based over numbers.
-    const currentOver = Math.floor(match.legal_balls / 6) + 1;
-    const ballsInCurrentOver = match.legal_balls % 6;
+    const upcomingOver = Math.floor(match.legal_balls / 6) + (match.legal_balls % 6 === 0 ? 1 : 2);
 
     if (
-      over !== currentOver ||
-      ballsInCurrentOver !== 0 ||
-      currentOver > 20 ||
+      over !== upcomingOver ||
+      upcomingOver > 20 ||
       match.wickets >= 10 ||
       match.legal_balls >= 120
     ) {
@@ -136,7 +134,7 @@ export function getMyPrediction(req, res) {
       });
     }
 
-    const currentOver = Math.floor(match.legal_balls / 6) + 1;
+    const currentOver = Math.floor(match.legal_balls / 6) + (match.legal_balls % 6 === 0 ? 1 : 2);
 
     const prediction = db.prepare(`
       SELECT bucket
