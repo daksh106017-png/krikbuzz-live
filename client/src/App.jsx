@@ -1000,9 +1000,6 @@ socket.onclose = () => {
           {aiInsight && aiInsight.snapshot?.lastBallSeq !== (match?.balls?.length ? match.balls[match.balls.length - 1].seq : 0) && (
             <p className="ai-status">New deliveries have arrived since this analysis. Refresh to analyse the latest score.</p>
           )}
-          {aiInsight && aiInsight.snapshot?.lastBallSeq !== (match?.balls?.length ? match.balls[match.balls.length - 1].seq : 0) && (
-            <p className="ai-status">New deliveries have arrived since this analysis. Refresh to analyse the latest score.</p>
-          )}
           <p className="ai-disclaimer">AI analysis is based only on the simulated match data available to Krikbuzz Live. It is not a live sports feed or a guaranteed prediction.</p>
         </section>
 
