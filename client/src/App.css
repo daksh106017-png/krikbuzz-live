@@ -1293,3 +1293,41 @@ body {
   .ai-analyst-header { align-items: stretch; }
   .ai-generate-button { width: 100%; }
 }
+
+
+/* Final true-black broadcast polish across every section and nested surface */
+:root { color-scheme: dark; --kb-bg:#000; --kb-panel:#080808; --kb-panel-raised:#101010; --kb-line:#262626; --kb-green:#20d78a; }
+html, body, #root, .app, main { background:#000 !important; color:#f5f5f5 !important; }
+body { background-image:none !important; }
+.navbar, .navbar nav, .navbar nav.nav-open, .mobile-menu-toggle, footer {
+  background:#050505 !important; border-color:#242424 !important;
+}
+.welcome, .container, .commentary-section, .leaderboard-section, .prediction-section,
+.features, .match-pulse, .recent-over, .ai-analyst, .match-card, .score-details,
+.recent-over, .fan-chat, .admin-dashboard, .feature-card, .commentary-card,
+.pulse-card, .ai-insight-result, .chat-messages, .leaderboard, .leaderboard-row,
+.prediction-card, .stats-card, .score-card {
+  background-color:#080808 !important; color:#f5f5f5 !important; border-color:#262626 !important;
+}
+.match-card, .feature-card, .fan-chat, .admin-dashboard, .recent-over, .score-details,
+.ai-analyst, .match-pulse, .commentary-card, .pulse-card, .leaderboard-row {
+  background-image:none !important; box-shadow:0 14px 38px rgba(0,0,0,.55) !important;
+}
+.match-title { color:#a3a3a3 !important; }
+.live-moment-title {
+  display:block; margin:18px 0 4px; padding:15px 18px;
+  border:1px solid rgba(32,215,138,.32); border-left:4px solid #20d78a;
+  border-radius:10px; background:#050b08 !important; color:#eafff4 !important;
+  font-size:clamp(15px,2vw,20px); font-weight:850; letter-spacing:.015em;
+  line-height:1.4; text-transform:uppercase; animation:moment-in .28s ease-out;
+}
+@keyframes moment-in { from {opacity:.55; transform:translateY(3px)} to {opacity:1; transform:translateY(0)} }
+h1,h2,h3,.team strong,.score-stat strong,.pulse-card strong { color:#f5f5f5 !important; }
+p,small,.subtitle,.feature-card p,.ai-analyst p,.recent-caption { color:#a3a3a3; }
+button, input, textarea, select { color:#f5f5f5; }
+input,textarea,select,.chat-input-area input,.auth-panel input {
+  background:#030303 !important; border-color:#303030 !important; color:#f5f5f5 !important;
+}
+.prediction-option,.ball-result { background:#050505 !important; border-color:#303030 !important; color:#f5f5f5 !important; }
+.prediction-option.selected,.login,.ai-generate-button { background:#20d78a !important; color:#00140b !important; }
+@media(max-width:640px) { .live-moment-title { padding:13px 14px; } }
