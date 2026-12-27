@@ -150,7 +150,7 @@ function generateBall() {
 
   if (match.status !== "live") return null;
 
-  if (match.wickets >= 10 && match.innings === 1) {
+  if ((match.wickets >= 10 || match.legalBalls >= 120) && match.innings === 1) {
     db.prepare(`
       UPDATE matches
       SET innings = 2,
@@ -170,7 +170,7 @@ function generateBall() {
     return null;
   }
 
-  if (match.wickets >= 10 && match.innings === 2) {
+  if ((match.wickets >= 10 || match.legalBalls >= 120) && match.innings === 2) {
     db.prepare(`
       UPDATE matches SET status = 'completed' WHERE id = ?
     `).run("demo");

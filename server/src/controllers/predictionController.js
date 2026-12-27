@@ -6,7 +6,9 @@ export function submitPrediction(req, res) {
     const matchId = req.params.id;
     const userId = req.user.id;
 
-    const { innings, over, bucket } = req.body;
+    const innings = Number(req.body?.innings);
+    const over = Number(req.body?.over);
+    const bucket = Number(req.body?.bucket);
 
     // Validate prediction values.
     if (
@@ -41,7 +43,13 @@ export function submitPrediction(req, res) {
     const currentOver = Math.floor(match.legal_balls / 6) + 1;
     const ballsInCurrentOver = match.legal_balls % 6;
 
-    if (over !== currentOver || ballsInCurrentOver !== 0) {
+    if (
+      over !== currentOver ||
+      ballsInCurrentOver !== 0 ||
+      currentOver > 20 ||
+      match.wickets >= 10 ||
+      match.legal_balls >= 120
+    ) {
       return res.status(400).json({
         message: "Predictions are locked or this is not the upcoming over"
       });

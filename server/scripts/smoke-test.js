@@ -150,6 +150,27 @@ db.transaction(() => {
 })();
 console.log("PASS admin pause and deterministic match setup");
 
+// The simulator must end an innings at the T20 limit even before ten wickets fall.
+db.prepare(`
+  UPDATE matches
+  SET innings = 1, batting_team = team1, runs = 100, wickets = 4, legal_balls = 120
+  WHERE id = 'demo'
+`).run();
+const { generateBall, getMatchData, resumeSimulator, pauseSimulator } = await import("../src/simulator/matchSimulator.js");
+resumeSimulator();
+generateBall();
+assert.equal(getMatchData().innings, 2);
+assert.equal(getMatchData().legalBalls, 0);
+pauseSimulator();
+console.log("PASS T20 20-over innings limit");
+db.prepare(`
+  UPDATE matches
+  SET innings = 1, batting_team = team1, runs = 0, wickets = 0, legal_balls = 0
+  WHERE id = 'demo'
+`).run();
+
+
+
 const signup = await request("/api/auth/signup", {
   method: "POST",
   body: JSON.stringify({
@@ -188,6 +209,14 @@ const prediction = await request("/api/matches/demo/predictions", {
   body: JSON.stringify({ innings: 1, over: 1, bucket: 1 })
 });
 assert.equal(prediction.response.status, 201);
+
+// Numeric values serialized as strings are normalized safely by the API.
+const stringPrediction = await request("/api/matches/demo/predictions", {
+  method: "POST",
+  token: fanToken,
+  body: JSON.stringify({ innings: "1", over: "1", bucket: "2" })
+});
+assert.equal(stringPrediction.response.status, 409, "A normalized duplicate should hit duplicate protection");
 
 const duplicatePrediction = await request("/api/matches/demo/predictions", {
   method: "POST",
