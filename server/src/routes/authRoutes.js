@@ -1,17 +1,24 @@
-
-
 import express from "express";
-
 import { signup, login } from "../controllers/authController.js";
-
-import {
-  authenticateToken
-} from "../middleware/authMiddleware.js";
+import { authenticateToken } from "../middleware/authMiddleware.js";
+import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
 
 const router = express.Router();
 
-router.post("/signup", signup);
-router.post("/login", login);
+const loginLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many login attempts. Please wait 15 minutes before trying again."
+});
+
+const signupLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: "Too many signup attempts. Please wait 15 minutes before trying again."
+});
+
+router.post("/signup", signupLimiter, signup);
+router.post("/login", loginLimiter, login);
 
 router.get("/me", authenticateToken, (req, res) => {
   res.json({
