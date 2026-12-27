@@ -99,6 +99,33 @@ db.prepare(`
   0
 );
 
+// Repair demo-match state left behind by older simulator versions that did not
+// enforce the T20 innings limits. Preserve valid in-progress matches.
+const demoMatch = db.prepare("SELECT * FROM matches WHERE id = ?").get("demo");
+if (
+  demoMatch &&
+  (demoMatch.wickets > 10 ||
+    demoMatch.legal_balls > 120 ||
+    demoMatch.innings < 1 ||
+    demoMatch.innings > 2)
+) {
+  db.transaction(() => {
+    db.prepare("DELETE FROM balls WHERE match_id = ?").run("demo");
+    db.prepare("DELETE FROM predictions WHERE match_id = ?").run("demo");
+    db.prepare(`
+      UPDATE matches
+      SET status = 'live',
+          innings = 1,
+          batting_team = team1,
+          runs = 0,
+          wickets = 0,
+          legal_balls = 0
+      WHERE id = ?
+    `).run("demo");
+  })();
+  console.warn("Repaired invalid demo-match state; starting a fresh T20 match.");
+}
+
 console.log("Krikbuzz database connected!");
 
 export default db;
