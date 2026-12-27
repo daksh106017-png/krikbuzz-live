@@ -803,9 +803,11 @@ socket.onclose = () => {
   const bowlingCard = bowlingRoster.map((name) => ({
     name, balls: 0, runs: 0, wickets: 0
   }));
-  let wicketsBeforeBall = 0;
+  let strikerIndex = 0;
+  let nonStrikerIndex = 1;
+  let nextBatterIndex = 2;
   currentInningsBalls.forEach((ball) => {
-    const batter = battingCard[Math.min(wicketsBeforeBall, battingCard.length - 1)];
+    const batter = battingCard[Math.min(strikerIndex, battingCard.length - 1)];
     const bowlerIndex = Math.floor(Number(ball.over || 0)) % bowlingCard.length;
     const bowler = bowlingCard[bowlerIndex];
     const runs = Number(ball.runs) || 0;
@@ -816,15 +818,22 @@ socket.onclose = () => {
     if (ball.wicket) {
       batter.out = true;
       bowler.wickets += 1;
-      wicketsBeforeBall += 1;
+      strikerIndex = Math.min(nextBatterIndex, battingCard.length - 1);
+      nextBatterIndex += 1;
+    }
+    if (runs % 2 === 1) {
+      [strikerIndex, nonStrikerIndex] = [nonStrikerIndex, strikerIndex];
+    }
+    if (Number(ball.ballInOver) === 6) {
+      [strikerIndex, nonStrikerIndex] = [nonStrikerIndex, strikerIndex];
     }
     if (ball.legal !== false) bowler.balls += 1;
     bowler.runs += runs;
   });
-  const currentBatters = battingCard.slice(
-    Math.min(wicketsBeforeBall, battingCard.length - 1),
-    Math.min(wicketsBeforeBall, battingCard.length - 1) + 2
-  );
+  const currentBatters = [
+    battingCard[Math.min(strikerIndex, battingCard.length - 1)],
+    battingCard[Math.min(nonStrikerIndex, battingCard.length - 1)]
+  ];
   const currentBowler = bowlingCard[
     currentInningsBalls.length
       ? Math.floor(Number(currentInningsBalls[currentInningsBalls.length - 1].over || 0)) % bowlingCard.length
