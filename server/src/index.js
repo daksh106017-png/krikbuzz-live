@@ -59,6 +59,20 @@ app.get("/api/matches", (req, res) => {
   res.json([getMatchData()]);
 });
 
+// Consistent match + ball-history snapshot. Both reads happen synchronously
+// in one request handler so the frontend can safely resume from the last seq.
+app.get("/api/matches/:id/snapshot", (req, res) => {
+  if (req.params.id !== "demo") {
+    return res.status(404).json({ error: "Match not found" });
+  }
+
+  res.set("Cache-Control", "no-store");
+  res.json({
+    match: getMatchData(),
+    balls: getBallsSince(0)
+  });
+});
+
 // Ball history API
 app.get("/api/matches/:id/balls", (req, res) => {
   if (req.params.id !== "demo") {
