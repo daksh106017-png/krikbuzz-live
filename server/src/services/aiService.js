@@ -52,8 +52,8 @@ export async function generateBallCommentary(ball) {
 }
 
 const blockedPatterns = [
-  /\\b(kill yourself|go die|rape you|n[i1]gg[e3]r|f[a@]gg[o0]t)\\b/i,
-  /\\b(threaten to kill|i will hurt you)\\b/i
+  /\b(kill yourself|go die|rape you|n[i1]gg[e3]r|f[a@]gg[o0]t)\b/i,
+  /\b(threaten to kill|i will hurt you)\b/i
 ];
 
 export async function moderateChatMessage(content) {
@@ -67,7 +67,7 @@ export async function moderateChatMessage(content) {
       { role: "user", content }
     ], { temperature: 0, max_tokens: 4 });
 
-    if (result && /^BLOCK\\b/i.test(result)) {
+    if (result && /^BLOCK\b/i.test(result)) {
       return { allowed: false, reason: "This message was blocked by chat moderation." };
     }
   } catch (error) {
@@ -87,7 +87,7 @@ export async function answerWithMatchContext(question, context) {
     if (!answer) return "I can't answer that from the available match data.";
     // Prevent unsupported numeric claims: every number in the answer must occur in the supplied facts.
     const factText = JSON.stringify(context);
-    const numbers = answer.match(/\\b\\d+(?:\\.\\d+)?\\b/g) || [];
+    const numbers = answer.match(/\b\\d+(?:\\.\\d+)?\b/g) || [];
     if (numbers.some((number) => !factText.includes(number))) {
       return "I can't verify that from the available match data.";
     }
