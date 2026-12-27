@@ -342,7 +342,7 @@ const blockedHttpChat = await request("/api/matches/demo/chat", {
 });
 assert.equal(blockedHttpChat.response.status, 422);
 let lastHttpChat;
-for (let attempt = 0; attempt < 4; attempt += 1) {
+for (let attempt = 0; attempt < 3; attempt += 1) {
   lastHttpChat = await request("/api/matches/demo/chat", {
     method: "POST",
     token: fanToken,
