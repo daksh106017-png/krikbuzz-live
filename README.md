@@ -72,3 +72,20 @@ npm run build
 - Keep credentials and `.env` files private.
 - Login attempts are limited to 10 per IP per 15 minutes; signup attempts are limited to 5 per IP per 15 minutes. The current limiter is in-memory and intended for a single server instance; use a shared store (for example Redis) before running multiple API replicas.
 - Configure `CORS_ORIGINS` with the deployed frontend origin(s) when the frontend and API are hosted on different domains. Same-origin deployments need no CORS allowlist.
+
+
+## Deploy the backend on Render
+
+This repository includes a Render Blueprint in `render.yaml`. In Render, choose **New → Blueprint**, connect this GitHub repository, and select the deployment branch containing this file. Review the service and persistent-disk settings before applying.
+
+The backend service uses the `server/` directory, listens on Render's assigned `PORT`, and stores SQLite data on a persistent disk mounted at `/var/data`. The disk is important: without persistent storage, user accounts, predictions, and chat history can be lost when the service restarts or redeploys. Render persistent disks require a paid service plan.
+
+After the service is created, add these environment variables in its Environment settings:
+- `JWT_SECRET`: a private random value of at least 32 characters.
+- `OPENAI_API_KEY`: your newly generated OpenAI API key. Add it only in Render's secret environment variable field; never commit it or put it in Vercel.
+- `CORS_ORIGINS`: the exact deployed Vercel origin, for example `https://your-project.vercel.app`.
+- `OPENAI_MODEL`: optional; defaults to the model configured in the AI controller.
+
+Set the Vercel project's environment variable `VITE_API_BASE_URL` to the Render service URL (for example, `https://your-service.onrender.com`), then redeploy the frontend. The frontend derives its WebSocket URL from this API URL automatically. For a custom WebSocket endpoint, optionally set `VITE_WS_URL`.
+
+Do not paste secrets into GitHub issues, commits, frontend variables, or chat messages.
