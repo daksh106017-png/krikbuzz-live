@@ -19,6 +19,9 @@ const [chatInput, setChatInput] = useState("");
 const [chatMessage, setChatMessage] = useState("");
 const [adminMessage, setAdminMessage] = useState("");
 const [adminLoading, setAdminLoading] = useState(false);
+const [askQuestion, setAskQuestion] = useState("");
+const [askAnswer, setAskAnswer] = useState("");
+const [askLoading, setAskLoading] = useState(false);
 useEffect(() => {
   async function loadChatHistory() {
     try {
@@ -176,6 +179,28 @@ async function clearAllChat() {
     );
   } catch (error) {
     setAdminMessage(error.message);
+  }
+}
+
+async function submitAskQuestion(event) {
+  event.preventDefault();
+  const question = askQuestion.trim();
+  if (!question || askLoading) return;
+  setAskLoading(true);
+  setAskAnswer("");
+  try {
+    const response = await fetch("/api/matches/demo/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not answer that question.");
+    setAskAnswer(data.answer || "I can't answer that from the available match data.");
+  } catch (error) {
+    setAskAnswer(error.message);
+  } finally {
+    setAskLoading(false);
   }
 }
 
@@ -526,6 +551,19 @@ if (data.type === "match_reset") {
   setPredictionSubmittedKey(null);
   return;
 }
+  if (data.type === "commentary_update") {
+    setMatch((previous) => previous ? ({
+      ...previous,
+      balls: (previous.balls || []).map((ball) =>
+        ball.seq === data.seq ? { ...ball, commentary: data.commentary } : ball
+      )
+    }) : previous);
+    setCommentary((previous) => previous.map((ball) =>
+      ball.seq === data.seq ? { ...ball, commentary: data.commentary } : ball
+    ));
+    return;
+  }
+
   // Incoming chat messages
   if (data.type === "chat") {
     setChatMessages((previous) => [...previous, data]);
@@ -664,6 +702,7 @@ socket.onclose = () => {
           <a className="active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
           <a href="#matches" onClick={() => setMobileMenuOpen(false)}>Matches</a>
           <a href="#commentary" onClick={() => setMobileMenuOpen(false)}>Commentary</a>
+          <a href="#ask-match" onClick={() => setMobileMenuOpen(false)}>Ask the Match</a>
           <a href="#predictions" onClick={() => setMobileMenuOpen(false)}>Predictions</a>
           <a href="#leaderboard" onClick={() => setMobileMenuOpen(false)}>Leaderboard</a>
           <a href="#chat" onClick={() => setMobileMenuOpen(false)}>Fan Zone</a>
@@ -912,6 +951,32 @@ socket.onclose = () => {
   </p>
 </section>
 
+
+        <section className="commentary-section" id="ask-match" aria-labelledby="ask-match-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">MATCH ASSISTANT</p>
+              <h2 id="ask-match-title">Ask the Match</h2>
+            </div>
+            <span className="live-label">AI · DATA GROUNDED</span>
+          </div>
+          <p>Ask about the score, batting team or highest-scoring recorded over.</p>
+          <form className="chat-input-area" onSubmit={submitAskQuestion}>
+            <input
+              type="text"
+              value={askQuestion}
+              onChange={(event) => setAskQuestion(event.target.value)}
+              placeholder="e.g. What is the current score?"
+              aria-label="Ask a question about this match"
+              maxLength={500}
+              required
+            />
+            <button type="submit" disabled={askLoading || !askQuestion.trim()}>
+              {askLoading ? "Thinking…" : "Ask"}
+            </button>
+          </form>
+          {askAnswer && <p className="chat-feedback" role="status" aria-live="polite">{askAnswer}</p>}
+        </section>
 
         <section className="commentary-section" id="commentary">
           <div className="section-heading">
