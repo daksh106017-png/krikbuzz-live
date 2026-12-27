@@ -1105,3 +1105,76 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .score-details { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .recent-over { padding: 18px; }
 }
+
+
+/* Live Match Pulse */
+.match-pulse {
+  margin: 0 0 62px;
+  padding: 28px;
+  border: 1px solid #26364a;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #111d2d, #0d1725);
+}
+.match-pulse .section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.match-pulse .section-heading h2 {
+  margin-bottom: 22px;
+}
+.pulse-updated {
+  color: #8fa0b5;
+  font-size: 12px;
+  padding-bottom: 24px;
+}
+.pulse-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pulse-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #2a3b50;
+  border-radius: 11px;
+  background: rgba(7, 15, 27, 0.58);
+}
+.pulse-main {
+  border-color: #287a5d;
+  background: linear-gradient(125deg, rgba(32, 215, 138, 0.12), rgba(7, 15, 27, 0.62));
+}
+.pulse-label {
+  display: block;
+  margin-bottom: 12px;
+  color: #20d78a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+.pulse-card strong {
+  display: block;
+  color: #f5f8fc;
+  font-size: clamp(17px, 2.2vw, 23px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.pulse-card p {
+  margin-top: 9px;
+  color: #98a8bc;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pulse-note {
+  margin-top: 16px;
+  color: #78899e;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  .match-pulse { padding: 20px 16px; }
+  .match-pulse .section-heading { align-items: flex-start; flex-direction: column; gap: 0; }
+  .pulse-updated { padding: 0 0 16px; }
+  .pulse-grid { grid-template-columns: minmax(0, 1fr); }
+}
