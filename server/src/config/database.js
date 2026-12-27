@@ -7,7 +7,9 @@ import { mkdirSync } from "fs";
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
 
-const dataDirectory = path.resolve(currentDirectory, "../../data");
+const dataDirectory = process.env.DATABASE_DIR
+  ? path.resolve(process.env.DATABASE_DIR)
+  : path.resolve(currentDirectory, "../../data");
 
 mkdirSync(dataDirectory, { recursive: true });
 
@@ -31,7 +33,37 @@ db.exec(`
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 `);
+// Keep new registrations pending until the owner verifies their Gmail inbox.
 db.exec(`
+  CREATE TABLE IF NOT EXISTS pending_signups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    otp_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_pending_signups_expiry ON pending_signups(expires_at);
+`);
+
+const userColumns = db.prepare("PRAGMA table_info(users)").all();
+if (!userColumns.some((column) => column.name === "email_verified")) {
+  db.exec("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1");
+}
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user ON password_reset_tokens(user_id);
   CREATE TABLE IF NOT EXISTS matches (
     id TEXT PRIMARY KEY,
     team1 TEXT NOT NULL,
@@ -76,11 +108,11 @@ db.exec(`
 );
 CREATE TABLE IF NOT EXISTS chat_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL,
+  user_id INTEGER,
   username TEXT NOT NULL,
   content TEXT NOT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY(user_id) REFERENCES users(id)
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 `);
 db.prepare(`
@@ -124,6 +156,31 @@ if (
     `).run("demo");
   })();
   console.warn("Repaired invalid demo-match state; starting a fresh T20 match.");
+}
+
+// Upgrade existing databases so chat messages can belong to guests.
+const chatUserIdColumn = db.prepare("PRAGMA table_info(chat_messages)")
+  .all()
+  .find((column) => column.name === "user_id");
+
+if (chatUserIdColumn?.notnull) {
+  db.transaction(() => {
+    db.exec(`
+      ALTER TABLE chat_messages RENAME TO chat_messages_legacy;
+      CREATE TABLE chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        username TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
+      );
+      INSERT INTO chat_messages (id, user_id, username, content, created_at)
+      SELECT id, user_id, username, content, created_at
+      FROM chat_messages_legacy;
+      DROP TABLE chat_messages_legacy;
+    `);
+  })();
 }
 
 console.log("Krikbuzz database connected!");

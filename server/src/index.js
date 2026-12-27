@@ -2,13 +2,16 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import jwt from "jsonwebtoken";
 import { createServer } from "http";
+import db from "./config/database.js";
 import { WebSocketServer } from "ws";
+import { randomInt, randomUUID } from "node:crypto";
 import matchEvents from "./utils/matchEvents.js";
 import authRoutes from "./routes/authRoutes.js";
 import predictionRoutes from "./routes/predictionRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import aiInsightRoutes from "./routes/aiInsightRoutes.js";
+import { consumeWebSocketTicket } from "./utils/wsTickets.js";
 import {
   getMatchData,
   getBallsSince,
@@ -42,6 +45,7 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", predictionRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/matches", aiInsightRoutes);
 // HTTP server
 const server = createServer(app);
 
@@ -66,6 +70,16 @@ matchEvents.on("update", (data) => {
 // Health API
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
+});
+
+// Current live match list and count, including each match's date.
+app.get("/api/matches/live", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const matches = db.prepare("SELECT id, team1, team2, status, created_at FROM matches WHERE status = 'live' ORDER BY created_at DESC").all().map((item) => ({
+    id: item.id, team1: item.team1, team2: item.team2, status: item.status,
+    createdAt: `${item.created_at.replace(" ", "T")}Z`
+  }));
+  res.json({ count: matches.length, matches });
 });
 
 // Match API
@@ -159,20 +173,13 @@ server.on("upgrade", (request, socket, head) => {
     return;
   }
 
-  const token = url.searchParams.get("token");
+  const ticket = url.searchParams.get("ticket");
 
   let authenticatedUser = null;
 
-  if (token) {
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      authenticatedUser = {
-        id: decoded.id,
-        username: decoded.username,
-        role: decoded.role
-      };
-    } catch (error) {
+  if (ticket) {
+    authenticatedUser = consumeWebSocketTicket(ticket);
+    if (!authenticatedUser) {
       socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
       socket.destroy();
       return;
@@ -182,13 +189,18 @@ server.on("upgrade", (request, socket, head) => {
   wss.handleUpgrade(request, socket, head, (ws) => {
     ws.lastSeq = since;
     ws.user = authenticatedUser;
+    ws.guestUser = authenticatedUser ? null : {
+      id: "guest:" + randomUUID(),
+      username: "Guest-" + randomInt(1000, 10000)
+    };
 
     wss.emit("connection", ws);
 
     ws.send(JSON.stringify({
       type: "connected",
       matchId: "demo",
-      authenticated: Boolean(authenticatedUser)
+      authenticated: Boolean(authenticatedUser),
+      username: authenticatedUser?.username || ws.guestUser.username
     }));
 
     // Replay missed deliveries

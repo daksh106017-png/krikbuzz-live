@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import WebSocket from "ws";
 import db from "../src/config/database.js";
 
@@ -6,7 +9,7 @@ const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:5000";
 const wsBaseUrl = baseUrl.replace(/^http/, "ws");
 const adminEmail = process.env.ADMIN_EMAIL || "ci-admin@example.com";
 const adminPassword = process.env.ADMIN_PASSWORD || "ci-test-password-at-least-12";
-const fanEmail = "ci-fan@example.com";
+const fanEmail = "ci-fan@gmail.com";
 const fanPassword = "ci-fan-password-at-least-12";
 
 async function request(path, { token, ...options } = {}) {
@@ -97,6 +100,20 @@ assert.equal(snapshot.data.match?.id, "demo");
 assert.ok(Array.isArray(snapshot.data.balls));
 console.log("PASS demo match snapshot");
 
+const liveMatches = await request("/api/matches/live");
+assert.equal(liveMatches.response.status, 200);
+assert.ok(Array.isArray(liveMatches.data.matches));
+assert.equal(liveMatches.data.count, liveMatches.data.matches.length);
+assert.ok(liveMatches.data.matches.every((item) => item.status === "live" && Number.isFinite(Date.parse(item.createdAt))));
+console.log("PASS current live match count and match dates");
+
+if (!process.env.OPENAI_API_KEY) {
+  const aiInsightsWithoutKey = await request("/api/matches/demo/ai-insights", { method: "POST" });
+  assert.equal(aiInsightsWithoutKey.response.status, 503);
+  assert.equal(aiInsightsWithoutKey.data.code, "AI_NOT_CONFIGURED");
+  console.log("PASS AI insights report missing server-side API key safely");
+}
+
 const adminLogin = await request("/api/auth/login", {
   method: "POST",
   body: JSON.stringify({ email: adminEmail, password: adminPassword })
@@ -175,14 +192,41 @@ const signup = await request("/api/auth/signup", {
   method: "POST",
   body: JSON.stringify({
     username: "CI Fan",
-    email: fanEmail,
+    email: "ci-fan@example.com",
     password: fanPassword
   })
 });
-assert.equal(signup.response.status, 201);
-const fanToken = signup.data.token;
+assert.equal(signup.response.status, 400);
+assert.match(signup.data.error, /gmail/i);
+const fanPasswordHash = await bcrypt.hash(fanPassword, 12);
+const fanInsert = db.prepare("INSERT INTO users (username, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'fan', 1)").run("CI Fan", fanEmail, fanPasswordHash);
+const fanToken = jwt.sign({ id: Number(fanInsert.lastInsertRowid), username: "CI Fan", role: "fan" }, process.env.JWT_SECRET, { expiresIn: "7d" });
 assert.ok(fanToken);
-console.log("PASS fan signup");
+console.log("PASS verified fan account fixture");
+
+const unavailableResetEmail = await request("/api/auth/forgot-password", {
+  method: "POST",
+  body: JSON.stringify({ email: fanEmail })
+});
+assert.equal(unavailableResetEmail.response.status, 503);
+console.log("PASS password reset email reports missing provider configuration safely");
+
+const resetTokenForTest = "a".repeat(64);
+const resetTokenHash = createHash("sha256").update(resetTokenForTest).digest("hex");
+db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+30 minutes'))").run(Number(fanInsert.lastInsertRowid), resetTokenHash);
+const resetPasswordResponse = await request("/api/auth/reset-password", {
+  method: "POST",
+  body: JSON.stringify({ token: resetTokenForTest, password: "ci-new-password-at-least-12" })
+});
+assert.equal(resetPasswordResponse.response.status, 200);
+const updatedFan = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(Number(fanInsert.lastInsertRowid));
+assert.ok(await bcrypt.compare("ci-new-password-at-least-12", updatedFan.password_hash));
+const reusedResetToken = await request("/api/auth/reset-password", {
+  method: "POST",
+  body: JSON.stringify({ token: resetTokenForTest, password: "ci-another-password-at-least-12" })
+});
+assert.equal(reusedResetToken.response.status, 400);
+console.log("PASS password reset, password hashing, and single-use token enforcement");
 
 for (let attempt = 0; attempt < 4; attempt += 1) {
   const rejectedSignup = await request("/api/auth/signup", {
@@ -211,27 +255,43 @@ const prediction = await request("/api/matches/demo/predictions", {
 assert.equal(prediction.response.status, 201);
 
 // Numeric values serialized as strings are normalized safely by the API.
+// A second submission for the same still-upcoming over updates the existing choice.
 const stringPrediction = await request("/api/matches/demo/predictions", {
   method: "POST",
   token: fanToken,
   body: JSON.stringify({ innings: "1", over: "1", bucket: "2" })
 });
-assert.equal(stringPrediction.response.status, 409, "A normalized duplicate should hit duplicate protection");
+assert.equal(stringPrediction.response.status, 201);
+const savedChoiceAfterFirstSubmit = await request("/api/matches/demo/predictions/me", { token: fanToken });
+assert.equal(savedChoiceAfterFirstSubmit.response.status, 200);
+assert.equal(Number(savedChoiceAfterFirstSubmit.data.prediction), 2);
+assert.equal(Number(savedChoiceAfterFirstSubmit.data.over), 1);
 
-const duplicatePrediction = await request("/api/matches/demo/predictions", {
+const updatedPrediction = await request("/api/matches/demo/predictions", {
   method: "POST",
   token: fanToken,
   body: JSON.stringify({ innings: 1, over: 1, bucket: 1 })
 });
-assert.equal(duplicatePrediction.response.status, 409);
-console.log("PASS prediction submission and duplicate protection");
+assert.equal(updatedPrediction.response.status, 201);
+const savedChoiceAfterUpdate = await request("/api/matches/demo/predictions/me", { token: fanToken });
+assert.equal(savedChoiceAfterUpdate.response.status, 200);
+assert.equal(Number(savedChoiceAfterUpdate.data.prediction), 1);
+console.log("PASS prediction submission and updating an existing upcoming-over choice");
 
 const leaderboard = await request("/api/matches/demo/leaderboard");
 assert.equal(leaderboard.response.status, 200);
 assert.ok(leaderboard.data.leaderboard.some((entry) => entry.username === "CI Fan"));
 console.log("PASS leaderboard");
 
-const fanSocket = await openSocket(`/ws?matchId=demo&since=0&token=${encodeURIComponent(fanToken)}`);
+const wsTicketResponse = await request("/api/auth/ws-ticket", {
+  method: "POST",
+  token: fanToken
+});
+assert.equal(wsTicketResponse.response.status, 201);
+assert.ok(wsTicketResponse.data.ticket);
+console.log("PASS authenticated one-time WebSocket ticket issuance");
+
+const fanSocket = await openSocket(`/ws?matchId=demo&since=0&ticket=${encodeURIComponent(wsTicketResponse.data.ticket)}`);
 const invalidChatReceived = waitForWebSocketMessage(
   fanSocket,
   (message) => message.type === "chat_error" && message.message === "Message must be plain text."
@@ -249,11 +309,28 @@ fanSocket.send(JSON.stringify({
 }));
 const chatMessage = await chatReceived;
 fanSocket.close();
-console.log("PASS authenticated WebSocket fan chat");
+await assert.rejects(
+  openSocket(`/ws?matchId=demo&since=0&ticket=${encodeURIComponent(wsTicketResponse.data.ticket)}`),
+  /401/
+);
+console.log("PASS authenticated WebSocket fan chat and one-time ticket enforcement");
 
 const chatHistory = await request("/api/chat/history");
 assert.ok(chatHistory.data.messages.some((message) => message.id === chatMessage.id));
 console.log("PASS persisted chat history");
+
+const guestSocket = await openSocket("/ws?matchId=demo&since=0");
+const guestChatRejected = waitForWebSocketMessage(
+  guestSocket,
+  (message) => message.type === "chat_error" && /log in/i.test(message.message)
+);
+guestSocket.send(JSON.stringify({ type: "chat_message", content: "CI guest chat must be rejected" }));
+const guestChatError = await guestChatRejected;
+guestSocket.close();
+assert.match(guestChatError.message, /log in/i);
+const guestChatHistory = await request("/api/chat/history");
+assert.ok(!guestChatHistory.data.messages.some((message) => message.content === "CI guest chat must be rejected"));
+console.log("PASS unauthenticated visitors can view chat but cannot post");
 
 const deleted = await request(`/api/admin/chat/${chatMessage.id}`, {
   method: "DELETE",

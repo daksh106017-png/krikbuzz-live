@@ -10,7 +10,7 @@ export function handleChatMessage(ws, message, clients) {
     if (!user) {
       ws.send(JSON.stringify({
         type: "chat_error",
-        message: "Please log in to chat."
+        message: "Please log in to send messages in the Fan Zone."
       }));
       return;
     }

@@ -438,6 +438,15 @@ footer {
   font-size: 13px;
 }
 
+.chat-identity {
+  margin-top: 7px !important;
+  font-size: 12px !important;
+}
+
+.chat-identity strong {
+  color: #8db5ff;
+}
+
 .live-indicator {
   color: #4ade80;
   font-size: 12px;
@@ -1105,3 +1114,272 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .score-details { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .recent-over { padding: 18px; }
 }
+
+
+/* Live Match Pulse */
+.match-pulse {
+  margin: 0 0 62px;
+  padding: 28px;
+  border: 1px solid #26364a;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #111d2d, #0d1725);
+}
+.match-pulse .section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.match-pulse .section-heading h2 {
+  margin-bottom: 22px;
+}
+.pulse-updated {
+  color: #8fa0b5;
+  font-size: 12px;
+  padding-bottom: 24px;
+}
+.pulse-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pulse-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #2a3b50;
+  border-radius: 11px;
+  background: rgba(7, 15, 27, 0.58);
+}
+.pulse-main {
+  border-color: #287a5d;
+  background: linear-gradient(125deg, rgba(32, 215, 138, 0.12), rgba(7, 15, 27, 0.62));
+}
+.pulse-label {
+  display: block;
+  margin-bottom: 12px;
+  color: #20d78a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+.pulse-card strong {
+  display: block;
+  color: #f5f8fc;
+  font-size: clamp(17px, 2.2vw, 23px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.pulse-card p {
+  margin-top: 9px;
+  color: #98a8bc;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pulse-note {
+  margin-top: 16px;
+  color: #78899e;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  .match-pulse { padding: 20px 16px; }
+  .match-pulse .section-heading { align-items: flex-start; flex-direction: column; gap: 0; }
+  .pulse-updated { padding: 0 0 16px; }
+  .pulse-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* AI Match Analyst */
+.ai-analyst { margin: 0 0 62px; padding: clamp(22px, 3vw, 32px); border: 1px solid rgba(91, 141, 190, .28); border-radius: 18px; background: radial-gradient(ellipse at 100% 0%, rgba(52, 112, 170, .16), transparent 48%), linear-gradient(145deg, #14243a, #0d1929); box-shadow: 0 16px 42px rgba(0,0,0,.14); }
+.ai-analyst-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.ai-analyst-header h2 { margin: 0 0 8px; color: #f4f8ff; font-size: clamp(24px, 3vw, 32px); letter-spacing: -1px; }
+.ai-analyst-header p:not(.eyebrow) { max-width: 620px; margin: 0; color: #9bacc1; font-size: 14px; line-height: 1.6; }
+.ai-generate-button { flex: 0 0 auto; min-height: 46px; padding: 0 20px; border: 1px solid rgba(91, 164, 224, .42); border-radius: 11px; background: linear-gradient(135deg, #2476b8, #18558d); color: #fff; font-weight: 750; transition: transform .2s ease, filter .2s ease; }
+.ai-generate-button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+.ai-generate-button:disabled { cursor: wait; opacity: .65; }
+.ai-status, .ai-error { margin-top: 20px; padding: 13px 15px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+.ai-status { background: rgba(49, 126, 184, .12); color: #b8d9f5; }
+.ai-error { background: rgba(190, 65, 77, .12); color: #ffadb4; }
+.ai-insight-result { margin-top: 22px; padding: 22px; border: 1px solid rgba(102, 153, 199, .25); border-radius: 13px; background: rgba(5, 13, 24, .52); }
+.ai-insight-result p { margin: 0; color: #edf4fc; font-size: 15px; line-height: 1.8; white-space: pre-wrap; }
+.ai-insight-result small { display: block; margin-top: 16px; color: #8ea3ba; font-size: 11px; }
+.ai-disclaimer { margin: 16px 0 0; color: #7f91a7; font-size: 11px; line-height: 1.55; }
+@media (max-width: 680px) { .ai-analyst-header { align-items: stretch; flex-direction: column; } .ai-generate-button { width: 100%; } .ai-insight-result { padding: 17px; } }
+
+
+/* Krikbuzz Live — true-black broadcast theme */
+:root {
+  color-scheme: dark;
+  --kb-bg: #000000;
+  --kb-panel: #080808;
+  --kb-panel-raised: #101010;
+  --kb-line: #242424;
+  --kb-muted: #a3a3a3;
+  --kb-green: #20d78a;
+}
+html, body, #root, .app, main {
+  background: #000 !important;
+  color: #f5f5f5;
+}
+body {
+  background-image: none !important;
+}
+.navbar, .navbar nav, .mobile-menu-toggle {
+  background: #050505 !important;
+  border-color: #242424 !important;
+}
+.match-card, .feature-card, .fan-chat, .admin-dashboard,
+.recent-over, .score-details, .ai-analyst, .match-pulse,
+.commentary-card, .pulse-card, .leaderboard-row {
+  background: #080808 !important;
+  color: #f5f5f5 !important;
+  border-color: #242424 !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,.48);
+}
+.match-card {
+  background-image: none !important;
+}
+.match-card::before { display: none; }
+.auth-panel {
+  background: #080808 !important;
+  border-color: #292929 !important;
+}
+.chat-messages, .chat-input-area input, .auth-panel input,
+.prediction-option, .ball-result {
+  background: #030303 !important;
+  color: #f5f5f5 !important;
+  border-color: #292929 !important;
+}
+.score-stat strong, .team strong, .section-heading h2,
+.feature-card h3, .ai-analyst h2 {
+  color: #f5f5f5;
+}
+.score-stat span, .recent-caption, .subtitle,
+.feature-card p, .ai-analyst p, .commentary-card small {
+  color: #a3a3a3;
+}
+.ai-analyst {
+  margin: 28px 0;
+  padding: clamp(22px, 3vw, 32px);
+  border: 1px solid #292929;
+  border-radius: 18px;
+}
+.ai-analyst-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.ai-analyst-header > div { max-width: 650px; }
+.ai-analyst-header h2 { margin: 4px 0 10px; font-size: clamp(24px, 3vw, 32px); }
+.ai-analyst-header p { line-height: 1.65; }
+.ai-generate-button {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid rgba(32,215,138,.45);
+  border-radius: 10px;
+  background: #20d78a;
+  color: #00140b;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ai-generate-button:disabled { opacity: .55; cursor: wait; }
+.ai-insight-result {
+  margin-top: 22px;
+  padding: 20px;
+  background: #020202;
+  border: 1px solid #303030;
+  border-left: 3px solid #20d78a;
+  border-radius: 12px;
+}
+.ai-insight-result p { color: #f1f1f1; line-height: 1.8; white-space: pre-wrap; }
+.ai-insight-result small { display: block; margin-top: 14px; color: #929292; }
+.ai-status { margin-top: 16px; color: #b5b5b5 !important; font-size: 13px; }
+.ai-error { margin-top: 16px; color: #ff9292 !important; font-size: 13px; }
+.ai-disclaimer { margin-top: 18px; font-size: 12px; color: #777 !important; }
+@media (max-width: 640px) {
+  .ai-analyst-header { align-items: stretch; }
+  .ai-generate-button { width: 100%; }
+}
+
+
+/* Final true-black broadcast polish across every section and nested surface */
+:root { color-scheme: dark; --kb-bg:#000; --kb-panel:#080808; --kb-panel-raised:#101010; --kb-line:#262626; --kb-green:#20d78a; }
+html, body, #root, .app, main { background:#000 !important; color:#f5f5f5 !important; }
+body { background-image:none !important; }
+.navbar, .navbar nav, .navbar nav.nav-open, .mobile-menu-toggle, footer {
+  background:#050505 !important; border-color:#242424 !important;
+}
+.welcome, .container, .commentary-section, .leaderboard-section, .prediction-section,
+.features, .match-pulse, .recent-over, .ai-analyst, .match-card, .score-details,
+.recent-over, .fan-chat, .admin-dashboard, .feature-card, .commentary-card,
+.pulse-card, .ai-insight-result, .chat-messages, .leaderboard, .leaderboard-row,
+.prediction-card, .stats-card, .score-card {
+  background-color:#080808 !important; color:#f5f5f5 !important; border-color:#262626 !important;
+}
+.match-card, .feature-card, .fan-chat, .admin-dashboard, .recent-over, .score-details,
+.ai-analyst, .match-pulse, .commentary-card, .pulse-card, .leaderboard-row {
+  background-image:none !important; box-shadow:0 14px 38px rgba(0,0,0,.55) !important;
+}
+.match-title { color:#a3a3a3 !important; }
+.live-moment-title {
+  display:block; margin:18px 0 4px; padding:15px 18px;
+  border:1px solid rgba(32,215,138,.32); border-left:4px solid #20d78a;
+  border-radius:10px; background:#050b08 !important; color:#eafff4 !important;
+  font-size:clamp(15px,2vw,20px); font-weight:850; letter-spacing:.015em;
+  line-height:1.4; text-transform:uppercase; animation:moment-in .28s ease-out;
+}
+@keyframes moment-in { from {opacity:.55; transform:translateY(3px)} to {opacity:1; transform:translateY(0)} }
+h1,h2,h3,.team strong,.score-stat strong,.pulse-card strong { color:#f5f5f5 !important; }
+p,small,.subtitle,.feature-card p,.ai-analyst p,.recent-caption { color:#a3a3a3; }
+button, input, textarea, select { color:#f5f5f5; }
+input,textarea,select,.chat-input-area input,.auth-panel input {
+  background:#030303 !important; border-color:#303030 !important; color:#f5f5f5 !important;
+}
+.prediction-option,.ball-result { background:#050505 !important; border-color:#303030 !important; color:#f5f5f5 !important; }
+.prediction-option.selected,.login,.ai-generate-button { background:#20d78a !important; color:#00140b !important; }
+@media(max-width:640px) { .live-moment-title { padding:13px 14px; } }
+
+/* Editorial live commentary cards */
+.commentary-card{display:grid;grid-template-columns:58px auto;align-items:center;gap:6px 14px;padding:16px 18px;margin:10px 0;border:1px solid #292929;border-radius:13px;background:linear-gradient(115deg,#0b0b0b,#050505)!important}.commentary-over{grid-row:span 2;display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:#141414;border:1px solid #303030;color:#20d78a!important;font-size:16px;font-variant-numeric:tabular-nums}.commentary-event{justify-self:start;padding:4px 9px;border-radius:999px;background:#10251b;color:#62e8a7!important;font-size:10px;font-weight:900;letter-spacing:.09em}.commentary-text{margin:0;color:#f2f2f2!important;font-size:14px;line-height:1.55}.commentary-card small{grid-column:2;color:#858585!important;font-size:11px}#predictions .prediction-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:18px 0}#predictions .prediction-option{min-height:48px;border-radius:10px;font-weight:750}#predictions .prediction-option.selected{outline:2px solid #20d78a;outline-offset:2px}#predictions .login{width:100%;min-height:46px;border-radius:10px;font-weight:850}@media(max-width:520px){#predictions .prediction-options{grid-template-columns:1fr}.commentary-card{grid-template-columns:48px auto;padding:13px}}
+
+
+/* Current live matches overview */
+.live-matches-overview{margin:12px 0 30px;padding:24px;border:1px solid #262626;border-radius:16px;background:#080808}
+.live-matches-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}
+.live-matches-heading .eyebrow{margin-bottom:7px}
+.live-matches-heading h2{margin:0;font-size:clamp(21px,3vw,27px)}
+.live-match-count{display:flex;align-items:center;gap:10px;padding:9px 13px;border:1px solid rgba(32,215,138,.3);border-radius:11px;background:rgba(32,215,138,.08)}
+.live-match-count strong{color:#20d78a;font-size:25px}
+.live-match-count span{color:#a3a3a3;font-size:10px;font-weight:800;letter-spacing:.08em}
+.live-match-list{display:grid;gap:10px}
+.live-match-item{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px;border:1px solid #242424;border-radius:11px;background:#030303}
+.live-match-status{color:#20d78a;font-size:10px;font-weight:850;letter-spacing:.1em}
+.live-match-item h3{margin-top:7px;font-size:17px}
+.live-match-item h3 span{color:#777;font-size:12px;margin:0 6px}
+.live-match-item time,.live-matches-empty{color:#a3a3a3;font-size:12px}
+.live-matches-empty{margin:0;line-height:1.6}
+.auth-panel .auth-secondary{margin-top:14px}
+.auth-feedback{overflow-wrap:anywhere}
+@media(max-width:560px){.live-matches-overview{padding:18px 14px}.live-matches-heading{align-items:flex-start}.live-match-item{align-items:flex-start;flex-direction:column}.live-match-count{padding:7px 9px}}
+
+
+/* Fan Zone: balanced feature cards and a clear path into live chat */
+.feature-grid { width: 100%; max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.feature-grid > .feature-card { display: flex; flex-direction: column; min-width: 0; min-height: 300px; }
+.fan-zone-card { border-color: rgba(32, 215, 138, .3) !important; background: radial-gradient(circle at 100% 0%, rgba(32, 215, 138, .09), transparent 52%), #080808 !important; }
+.fan-zone-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.fan-zone-stats span { padding: 7px 9px; border: 1px solid #292929; border-radius: 8px; color: #a3a3a3; font-size: 11px; }
+.fan-zone-stats strong { color: #20d78a !important; }
+.fan-zone-latest { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 0 0 16px !important; color: #999 !important; font-size: 12px !important; }
+.fan-zone-latest strong { color: #f5f5f5 !important; }
+.fan-zone-cta { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin-top: auto; padding: 0 14px; border: 1px solid rgba(32, 215, 138, .45); border-radius: 10px; background: rgba(32, 215, 138, .1); color: #20d78a; font-weight: 800; cursor: pointer; }
+.fan-zone-cta:hover { background: rgba(32, 215, 138, .17); }
+#fan-chat-room { scroll-margin-top: 24px; }
+.chat-login-gate { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 15px; padding: 17px; border: 1px solid #2b3b32; border-radius: 12px; background: #07100b; }
+.chat-login-gate strong { color: #f5f5f5; }
+.chat-login-gate p { margin: 5px 0 0; color: #a3a3a3; font-size: 12px; line-height: 1.5; }
+.chat-login-gate .login { flex: 0 0 auto; min-height: 42px; padding: 0 18px; border: 0; border-radius: 9px; background: #20d78a; color: #00140b; font-weight: 850; }
+@media (max-width: 900px) { .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .feature-grid > .fan-zone-card { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .feature-grid { grid-template-columns: minmax(0, 1fr); } .feature-grid > .fan-zone-card { grid-column: auto; } .feature-grid > .feature-card { min-height: 0; } .chat-login-gate { align-items: stretch; flex-direction: column; } .chat-login-gate .login { width: 100%; min-height: 44px; } }

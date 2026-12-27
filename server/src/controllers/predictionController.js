@@ -40,13 +40,11 @@ export function submitPrediction(req, res) {
     }
 
     // Predictions use 1-based over numbers.
-    const currentOver = Math.floor(match.legal_balls / 6) + 1;
-    const ballsInCurrentOver = match.legal_balls % 6;
+    const upcomingOver = Math.floor(match.legal_balls / 6) + (match.legal_balls % 6 === 0 ? 1 : 2);
 
     if (
-      over !== currentOver ||
-      ballsInCurrentOver !== 0 ||
-      currentOver > 20 ||
+      over !== upcomingOver ||
+      upcomingOver > 20 ||
       match.wickets >= 10 ||
       match.legal_balls >= 120
     ) {
@@ -60,6 +58,8 @@ export function submitPrediction(req, res) {
       INSERT INTO predictions
       (user_id, match_id, innings, over_number, bucket)
       VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, match_id, innings, over_number)
+      DO UPDATE SET bucket = excluded.bucket, points = 0
     `).run(userId, matchId, innings, over, bucket);
 
     return res.status(201).json({
@@ -136,7 +136,7 @@ export function getMyPrediction(req, res) {
       });
     }
 
-    const currentOver = Math.floor(match.legal_balls / 6) + 1;
+    const currentOver = Math.floor(match.legal_balls / 6) + (match.legal_balls % 6 === 0 ? 1 : 2);
 
     const prediction = db.prepare(`
       SELECT bucket
@@ -153,7 +153,9 @@ export function getMyPrediction(req, res) {
     );
 
     return res.json({
-      prediction: prediction ? prediction.bucket : null
+      prediction: prediction ? prediction.bucket : null,
+      innings: match.innings,
+      over: currentOver
     });
 
   } catch (error) {

@@ -1,6 +1,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import "./App.css";
+import { apiUrl, webSocketUrl } from "./api.js";
 
 function App() {
   const [serverStatus, setServerStatus] = useState("Checking...");
@@ -9,8 +10,12 @@ function App() {
   const [connection, setConnection] = useState("Connecting...");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-const [authMode, setAuthMode] = useState("login");
-const [showAuth, setShowAuth] = useState(false);
+const initialResetToken = new URLSearchParams(window.location.search).get("resetToken") || "";
+const [authMode, setAuthMode] = useState(initialResetToken ? "reset-password" : "login");
+const [showAuth, setShowAuth] = useState(Boolean(initialResetToken));
+const [passwordResetToken, setPasswordResetToken] = useState(initialResetToken);
+const [confirmPassword, setConfirmPassword] = useState("");
+const [signupOtp, setSignupOtp] = useState("");
 const [authUser, setAuthUser] = useState(null);
 const [authMessage, setAuthMessage] = useState("");
 const [authLoading, setAuthLoading] = useState(false);
@@ -22,7 +27,7 @@ const [adminLoading, setAdminLoading] = useState(false);
 useEffect(() => {
   async function loadChatHistory() {
     try {
-      const response = await fetch("/api/chat/history");
+      const response = await fetch(apiUrl("/api/chat/history"));
 
       if (!response.ok) {
         throw new Error("Could not load chat history");
@@ -48,44 +53,78 @@ const [predictionSubmittedKey, setPredictionSubmittedKey] = useState(null);
 const [predictionMessage, setPredictionMessage] = useState("");
 const [predictionLoading, setPredictionLoading] = useState(false);
 const [leaderboard, setLeaderboard] = useState([]);
+const [aiInsight, setAiInsight] = useState(null);
+const [aiInsightLoading, setAiInsightLoading] = useState(false);
+const [aiInsightError, setAiInsightError] = useState("");
+const [liveMatches, setLiveMatches] = useState([]);
+const [liveMatchesCount, setLiveMatchesCount] = useState(0);
+const [liveMatchesError, setLiveMatchesError] = useState("");
 async function handleAuthSubmit(event) {
   event.preventDefault();
   if (authLoading) return;
+  if (authMode === "reset-password" && authForm.password !== confirmPassword) {
+    setAuthMessage("The passwords do not match.");
+    return;
+  }
   setAuthLoading(true);
   setAuthMessage("Please wait...");
-
   try {
-    const endpoint = authMode === "signup" ? "signup" : "login";
-
-    const response = await fetch(`/api/auth/${endpoint}`, {
+    const endpoint = authMode === "signup" ? "signup"
+      : authMode === "verify-email" ? "verify-signup"
+      : authMode === "forgot-password" ? "forgot-password"
+      : authMode === "reset-password" ? "reset-password" : "login";
+    const body = authMode === "reset-password"
+      ? { token: passwordResetToken, password: authForm.password }
+      : authMode === "forgot-password" ? { email: authForm.email }
+      : authMode === "verify-email" ? { email: authForm.email, otp: signupOtp } : authForm;
+    const response = await fetch(apiUrl(`/api/auth/${endpoint}`), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(authForm)
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
     });
-
     const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Authentication failed");
+    if (!response.ok) throw new Error(data.error || data.message || "Request failed");
+    if (authMode === "forgot-password") {
+      setAuthMessage(data.message);
+      return;
     }
-
+    if (authMode === "signup") {
+      setAuthMode("verify-email");
+      setAuthMessage(data.message);
+      return;
+    }
+    if (authMode === "reset-password") {
+      setAuthMessage(data.message);
+      setPasswordResetToken("");
+      setConfirmPassword("");
+      setAuthForm({ username: "", email: "", password: "" });
+      setAuthMode("login");
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+      return;
+    }
     localStorage.setItem("krikbuzz_token", data.token);
     setAuthUser(data.user);
     setAuthMessage(data.message);
     setShowAuth(false);
-
-    setAuthForm({
-      username: "",
-      email: "",
-      password: ""
-    });
-
+    setAuthForm({ username: "", email: "", password: "" });
+    setConfirmPassword("");
   } catch (error) {
     setAuthMessage(error.message);
   } finally {
     setAuthLoading(false);
+  }
+}
+
+async function loadLiveMatches() {
+  try {
+    const response = await fetch(apiUrl("/api/matches/live"), { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not load live matches");
+    const data = await response.json();
+    setLiveMatches(data.matches || []);
+    setLiveMatchesCount(Number(data.count) || 0);
+    setLiveMatchesError("");
+  } catch (error) {
+    setLiveMatchesError("Live match information is temporarily unavailable.");
   }
 }
 
@@ -96,10 +135,10 @@ function handleLogout() {
 }
 
 function sendChatMessage() {
-  const token = localStorage.getItem("krikbuzz_token");
-
-  if (!token) {
-    setChatMessage("Please log in to participate in Fan Chat.");
+  if (!authUser) {
+    setChatMessage("Please log in to join the Fan Zone conversation.");
+    setAuthMode("login");
+    setShowAuth(true);
     return;
   }
 
@@ -129,7 +168,7 @@ async function deleteChatMessage(messageId) {
   const token = localStorage.getItem("krikbuzz_token");
 
   try {
-    const response = await fetch(`/api/admin/chat/${messageId}`, {
+    const response = await fetch(apiUrl(`/api/admin/chat/${messageId}`), {
       method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`
@@ -158,7 +197,7 @@ async function clearAllChat() {
   const token = localStorage.getItem("krikbuzz_token");
 
   try {
-    const response = await fetch("/api/admin/chat", {
+    const response = await fetch(apiUrl("/api/admin/chat"), {
       method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`
@@ -193,10 +232,9 @@ async function submitPrediction() {
   setPredictionMessage("Submitting prediction...");
 
   try {
-    const currentOver = Math.floor(match.legalBalls / 6) + 1;
+    const currentOver = Math.floor(match.legalBalls / 6) + (match.legalBalls % 6 === 0 ? 1 : 2);
 
-    const response = await fetch(
-      `/api/matches/${match.id}/predictions`,
+    const response = await fetch(apiUrl(`/api/matches/${match.id}/predictions`),
       {
         method: "POST",
         headers: {
@@ -231,7 +269,7 @@ async function submitPrediction() {
 
 async function loadLeaderboard() {
   try {
-    const response = await fetch("/api/matches/demo/leaderboard");
+    const response = await fetch(apiUrl("/api/matches/demo/leaderboard"));
 
     if (!response.ok) {
       throw new Error("Leaderboard unavailable");
@@ -245,14 +283,33 @@ async function loadLeaderboard() {
   }
 }
 
+async function loadAiInsight() {
+  if (aiInsightLoading) return;
+  setAiInsightLoading(true);
+  setAiInsightError("");
+
+  try {
+    const response = await fetch(apiUrl("/api/matches/demo/ai-insights"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "AI match analysis is unavailable.");
+    setAiInsight(data);
+  } catch (error) {
+    setAiInsightError(error.message || "Could not generate an AI insight.");
+  } finally {
+    setAiInsightLoading(false);
+  }
+}
+
 async function loadMyPrediction() {
   const token = localStorage.getItem("krikbuzz_token");
 
   if (!token || !match) return;
 
   try {
-    const response = await fetch(
-      `/api/matches/${match.id}/predictions/me`,
+    const response = await fetch(apiUrl(`/api/matches/${match.id}/predictions/me`),
       {
         headers: {
           Authorization: `Bearer ${token}`
@@ -268,7 +325,7 @@ async function loadMyPrediction() {
 
     setPredictionBucket(data.prediction === null ? 0 : Number(data.prediction));
     if (data.prediction !== null) {
-      setPredictionSubmittedKey(`${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`);
+      setPredictionSubmittedKey(`${match.innings}:${Math.floor(match.legalBalls / 6) + (match.legalBalls % 6 === 0 ? 1 : 2)}`);
     }
 
   } catch (error) {
@@ -296,7 +353,7 @@ async function controlMatch(action) {
     setAdminLoading(true);
     setAdminMessage("");
 
-    const response = await fetch(`/api/admin/match/${action}`, {
+    const response = await fetch(apiUrl(`/api/admin/match/${action}`), {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -338,6 +395,12 @@ useEffect(() => {
 }, [showAuth, authLoading]);
 
 useEffect(() => {
+  loadLiveMatches();
+  const interval = setInterval(loadLiveMatches, 10000);
+  return () => clearInterval(interval);
+}, []);
+
+useEffect(() => {
   loadLeaderboard();
 
   const interval = setInterval(loadLeaderboard, 5000);
@@ -351,7 +414,7 @@ useEffect(() => {
     if (!token) return;
 
     try {
-      const response = await fetch("/api/auth/me", {
+      const response = await fetch(apiUrl("/api/auth/me"), {
         headers: {
           Authorization: `Bearer ${token}`
         }
@@ -394,8 +457,7 @@ useEffect(() => {
 
   async function startLiveMatch() {
     try {
-      const snapshotResponse = await fetch(
-        "/api/matches/demo/snapshot",
+      const snapshotResponse = await fetch(apiUrl("/api/matches/demo/snapshot"),
         { cache: "no-store" }
       );
       if (!snapshotResponse.ok) {
@@ -418,44 +480,27 @@ useEffect(() => {
 
       
 
-const savedPredictionToken = localStorage.getItem("krikbuzz_token");
 
-if (savedPredictionToken) {
-  try {
-    const predictionResponse = await fetch(
-      `/api/matches/${currentMatch.id}/predictions/me`,
-      {
-        headers: {
-          Authorization: `Bearer ${savedPredictionToken}`
-        }
-      }
-    );
-
-    if (predictionResponse.ok) {
-      const predictionData = await predictionResponse.json();
-
-      if (!cancelled) {
-        setPredictionBucket(predictionData.prediction);
-        if (predictionData.prediction !== null) {
-          setPredictionSubmittedKey(`${currentMatch.innings}:${Math.floor(currentMatch.legalBalls / 6) + 1}`);
-        }
-      }
-    }
-  } catch (error) {
-    console.error("Could not restore prediction:", error);
-  }
-}
-
-
-
-      const protocol =
-        window.location.protocol === "https:" ? "wss:" : "ws:";
 
      const token = localStorage.getItem("krikbuzz_token");
+     let ticket = null;
 
-const socketUrl =
-  `${protocol}//${window.location.host}/ws?matchId=${currentMatch.id}&since=${lastSeq}` +
-  (token ? `&token=${encodeURIComponent(token)}` : "");
+     if (token) {
+       const ticketResponse = await fetch(apiUrl("/api/auth/ws-ticket"), {
+         method: "POST",
+         headers: { Authorization: `Bearer ${token}` }
+       });
+       if (!ticketResponse.ok) {
+         throw new Error("Could not securely connect your account to live chat. Please log in again.");
+       }
+       const ticketData = await ticketResponse.json();
+       ticket = ticketData.ticket;
+       if (!ticket) throw new Error("The server did not issue a live connection ticket.");
+     }
+
+     if (cancelled) return;
+
+const socketUrl = webSocketUrl(currentMatch.id, lastSeq, ticket);
 
 socket = new WebSocket(socketUrl);
 socketRef.current = socket;
@@ -627,10 +672,78 @@ socket.onclose = () => {
     }
   };
 }, [authUser?.id]);
+  const upcomingPredictionOver = match
+    ? Math.floor(match.legalBalls / 6) + (match.legalBalls % 6 === 0 ? 1 : 2)
+    : null;
   const currentPredictionKey = match
-    ? `${match.innings}:${Math.floor(match.legalBalls / 6) + 1}`
+    ? `${match.innings}:${upcomingPredictionOver}`
     : null;
   const hasSubmittedCurrentPrediction = predictionSubmittedKey === currentPredictionKey;
+
+  const currentInningsBalls = (match?.balls || []).filter(
+    (ball) => Number(ball.innings) === Number(match?.innings)
+  );
+  const recentInningsBalls = currentInningsBalls.slice(-6);
+  const recentRuns = recentInningsBalls.reduce(
+    (total, ball) => total + (Number(ball.runs) || 0), 0
+  );
+  const recentWickets = recentInningsBalls.filter((ball) => ball.wicket).length;
+  const recentBoundaries = recentInningsBalls.filter(
+    (ball) => Number(ball.runs) === 4 || Number(ball.runs) === 6
+  ).length;
+  const scoringPulse = recentInningsBalls.length === 0
+    ? "Waiting for deliveries"
+    : recentRuns >= 9
+      ? "Scoring momentum is building"
+      : recentRuns <= 3
+        ? "A quiet scoring phase"
+        : "A steady scoring phase";
+  const wicketPulse = recentWickets > 0
+    ? `${recentWickets} wicket${recentWickets > 1 ? "s" : ""} in the last ${recentInningsBalls.length} deliveries`
+    : "No recent wicket";
+  const boundaryPulse = recentBoundaries > 0
+    ? `${recentBoundaries} boundary${recentBoundaries > 1 ? "s" : ""} in the last ${recentInningsBalls.length} deliveries`
+    : "No boundary in the latest deliveries";
+
+  useEffect(() => {
+    let cancelled = false;
+    const token = localStorage.getItem("krikbuzz_token");
+
+    if (!currentPredictionKey || !match || !token) {
+      setPredictionBucket(0);
+      setPredictionSubmittedKey(null);
+      setPredictionMessage("");
+      return undefined;
+    }
+
+    setPredictionBucket(0);
+    setPredictionSubmittedKey(null);
+    setPredictionMessage("");
+
+    async function restorePredictionForCurrentOver() {
+      try {
+        const response = await fetch(apiUrl(`/api/matches/${match.id}/predictions/me`),
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!response.ok) throw new Error("Could not load saved prediction");
+        const data = await response.json();
+        if (cancelled) return;
+
+        if (data.prediction !== null && data.prediction !== undefined) {
+          setPredictionBucket(Number(data.prediction));
+          const savedOver = Number(data.over || upcomingPredictionOver);
+          const savedInnings = Number(data.innings || match.innings);
+          setPredictionSubmittedKey(`${savedInnings}:${savedOver}`);
+          setPredictionMessage(`Prediction already submitted for over ${savedOver}.`);
+        }
+      } catch (error) {
+        if (!cancelled) console.error("Saved prediction error:", error);
+      }
+    }
+
+    restorePredictionForCurrentOver();
+    return () => { cancelled = true; };
+  }, [currentPredictionKey, match?.id, authUser?.id]);
 
   const firstInningsBalls = (match?.balls || []).filter(ball => ball.innings === 1);
   const firstInningsScore = firstInningsBalls.reduce(
@@ -666,7 +779,7 @@ socket.onclose = () => {
           <a href="#commentary" onClick={() => setMobileMenuOpen(false)}>Commentary</a>
           <a href="#predictions" onClick={() => setMobileMenuOpen(false)}>Predictions</a>
           <a href="#leaderboard" onClick={() => setMobileMenuOpen(false)}>Leaderboard</a>
-          <a href="#chat" onClick={() => setMobileMenuOpen(false)}>Fan Zone</a>
+          <a href="#fan-chat-room" onClick={() => setMobileMenuOpen(false)}>Fan Zone</a>
         </nav>
        
 {authUser ? (
@@ -701,82 +814,83 @@ socket.onclose = () => {
       <div className="auth-kicker">YOUR FRONT-ROW SEAT TO THE GAME</div>
       <div className="auth-heading">
         <h2 id="auth-title">
-          {authMode === "login" ? "Welcome back." : "Join the action."}
+          {authMode === "login" ? "Welcome back."
+            : authMode === "signup" ? "Join the action."
+            : authMode === "verify-email" ? "Verify your Gmail."
+            : authMode === "forgot-password" ? "Forgot your password?"
+            : "Create a new password."}
         </h2>
         <p>{authMode === "login"
           ? "Sign in to predict, chat and follow every moment."
-          : "Create your free account and be part of the cricket conversation."}</p>
+          : authMode === "signup"
+            ? "Use your real Gmail inbox. We’ll send a code to verify it before creating your account."
+            : authMode === "verify-email"
+              ? "Enter the 6-digit code sent to your Gmail inbox. The code expires in 10 minutes."
+            : authMode === "forgot-password"
+              ? "Enter your registered email and we’ll send you a secure reset link."
+              : "Choose a new password for your Krikbuzz account."}</p>
       </div>
-
       <form onSubmit={handleAuthSubmit}>
-      {authMode === "signup" && (
-        <input
-          type="text"
-          name="username"
-          autoComplete="username"
-          aria-label="Username"
-          placeholder="Username"
-          required
-          minLength={3}
-          value={authForm.username}
-          onChange={(e) =>
-            setAuthForm({ ...authForm, username: e.target.value })
-          }
-        />
+        {authMode === "signup" && (
+          <input type="text" name="username" autoComplete="username" aria-label="Username"
+            placeholder="Username" required minLength={3} value={authForm.username}
+            onChange={(e) => setAuthForm({ ...authForm, username: e.target.value })} />
+        )}
+        {authMode !== "reset-password" && (
+          <input type="email" name="email" autoComplete="email" aria-label="Email address"
+            placeholder="Email address" required value={authForm.email}
+            onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} />
+        )}
+        {authMode !== "forgot-password" && authMode !== "verify-email" && (
+          <input type="password" name="password"
+            autoComplete={authMode === "login" ? "current-password" : "new-password"}
+            aria-label="Password"
+            placeholder={authMode === "reset-password" ? "New password (minimum 8 characters)" : "Password (minimum 8 characters)"}
+            required minLength={8} value={authForm.password}
+            onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} />
+        )}
+        {authMode === "verify-email" && (
+          <input type="text" name="otp" inputMode="numeric" autoComplete="one-time-code"
+            aria-label="Gmail verification code" placeholder="6-digit Gmail verification code"
+            required minLength={6} maxLength={6} pattern="[0-9]{6}" value={signupOtp}
+            onChange={(e) => setSignupOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+        )}
+        {authMode === "reset-password" && (
+          <input type="password" name="confirmPassword" autoComplete="new-password"
+            aria-label="Confirm new password" placeholder="Confirm new password"
+            required minLength={8} value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)} />
+        )}
+        <button type="submit" className="login" disabled={authLoading}>
+          {authLoading ? "Please wait…"
+            : authMode === "login" ? "Login"
+            : authMode === "signup" ? "Send Verification Code"
+            : authMode === "verify-email" ? "Verify Gmail & Create Account"
+            : authMode === "forgot-password" ? "Send Reset Link" : "Save New Password"}
+        </button>
+      </form>
+      {authMode === "login" && (
+        <>
+          <p className="auth-secondary">Forgot your password? <button type="button" disabled={authLoading}
+            onClick={() => { setAuthMode("forgot-password"); setAuthMessage(""); setAuthForm({ username: "", email: authForm.email, password: "" }); }}>Reset it</button></p>
+          <p>New to Krikbuzz? <button type="button" disabled={authLoading}
+            onClick={() => { setAuthMode("signup"); setAuthMessage(""); }}>Sign Up</button></p>
+        </>
       )}
-
-      <input
-        type="email"
-        name="email"
-        autoComplete="email"
-        aria-label="Email address"
-        placeholder="Email address"
-        required
-        value={authForm.email}
-        onChange={(e) =>
-          setAuthForm({ ...authForm, email: e.target.value })
-        }
-      />
-
-      <input
-        type="password"
-        name="password"
-        autoComplete={authMode === "login" ? "current-password" : "new-password"}
-        aria-label="Password"
-        placeholder="Password (minimum 8 characters)"
-        required
-        minLength={8}
-        value={authForm.password}
-        onChange={(e) =>
-          setAuthForm({ ...authForm, password: e.target.value })
-        }
-      />
-
-      <button type="submit" className="login" disabled={authLoading}>
-        {authLoading ? "Please wait…" : authMode === "login" ? "Login" : "Create Account"}
-      </button>
-    </form>
-
-    <p>
-      {authMode === "login"
-        ? "New to Krikbuzz? "
-        : "Already have an account? "}
-
-      <button
-        type="button"
-        disabled={authLoading}
-        onClick={() => {
-          setAuthMode(authMode === "login" ? "signup" : "login");
-          setAuthMessage("");
-        }}
-      >
-        {authMode === "login" ? "Sign Up" : "Login"}
-      </button>
-    </p>
-
-    {authMessage && <p className="auth-feedback" role="status" aria-live="polite">{authMessage}</p>}
-
-    <p className="auth-terms">By continuing, you agree to use Krikbuzz Live respectfully.</p>
+      {authMode === "verify-email" && (
+        <p>Wrong Gmail address? <button type="button" disabled={authLoading}
+          onClick={() => { setAuthMode("signup"); setSignupOtp(""); setAuthMessage(""); }}>Go back</button></p>
+      )}
+      {authMode === "signup" && (
+        <p>Already have an account? <button type="button" disabled={authLoading}
+          onClick={() => { setAuthMode("login"); setAuthMessage(""); }}>Login</button></p>
+      )}
+      {(authMode === "forgot-password" || authMode === "reset-password") && (
+        <p><button type="button" disabled={authLoading}
+          onClick={() => { setAuthMode("login"); setAuthMessage(""); setPasswordResetToken(""); setConfirmPassword(""); window.history.replaceState({}, "", window.location.pathname + window.location.hash); }}>Back to Login</button></p>
+      )}
+      {authMessage && <p className="auth-feedback" role="status" aria-live="polite">{authMessage}</p>}
+      <p className="auth-terms">By continuing, you agree to use Krikbuzz Live respectfully.</p>
     </section>
   </div>
 )}
@@ -784,8 +898,8 @@ socket.onclose = () => {
       <main className="container" id="home">
         <section className="welcome">
           <div>
-            <p className="eyebrow">THE GAME NEVER STOPS</p>
-            <h1>Every ball.<br /><span>Every moment.</span></h1>
+            <p className="eyebrow">LIVE CRICKET. ZERO MISSED MOMENTS.</p>
+            <h1>Feel the game.<br /><span>Ball by ball.</span></h1>
             <p className="subtitle">
               Your home for live cricket scores, commentary and fan action.
             </p>
@@ -793,13 +907,47 @@ socket.onclose = () => {
           <div className="live-tag">● LIVE CRICKET EXPERIENCE</div>
         </section>
 
+        <section className="live-matches-overview" aria-labelledby="live-matches-title">
+          <div className="live-matches-heading">
+            <div><p className="eyebrow">MATCH CENTRE</p><h2 id="live-matches-title">Current Live Matches</h2></div>
+            <div className="live-match-count">
+              <strong>{liveMatchesCount}</strong>
+              <span>{liveMatchesCount === 1 ? "LIVE MATCH" : "LIVE MATCHES"}</span>
+            </div>
+          </div>
+          {liveMatchesError ? <p className="live-matches-empty">{liveMatchesError}</p>
+            : liveMatches.length ? (
+              <div className="live-match-list">
+                {liveMatches.map((item) => (
+                  <article className="live-match-item" key={item.id}>
+                    <div><span className="live-match-status">● LIVE</span><h3>{item.team1} <span>vs</span> {item.team2}</h3></div>
+                    <time dateTime={item.createdAt}>Match date · {new Date(item.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>
+                  </article>
+                ))}
+              </div>
+            ) : <p className="live-matches-empty">No matches are live right now. Check back soon.</p>}
+        </section>
+
+
         <section className="match-card" id="matches">
           <div className="match-top">
             <span>DEMO MATCH</span>
             <span className="live-label">● LIVE</span>
           </div>
 
-          <p className="match-title">International T20 · Demo Match</p>
+          <p className="match-title live-moment-title" aria-live="polite">
+            {match?.status === "completed"
+              ? (match.innings === 2 && match.runs >= firstInningsScore.runs + 1
+                  ? `${match.team2} WIN! Chase completed.`
+                  : match.runs === firstInningsScore.runs
+                    ? "MATCH TIED! What a contest."
+                    : `${match.team1} WIN! The target was defended.`)
+              : (match?.innings === 2 && match.runs >= firstInningsScore.runs + 1
+                  ? `${match.team2} WIN! Target chased down.`
+                  : match?.balls?.length
+                    ? `${match.balls[match.balls.length - 1].over}.${match.balls[match.balls.length - 1].ballInOver} · ${match.battingTeam} ${match.runs}/${match.wickets} — ${match.balls[match.balls.length - 1].commentary || (match.balls[match.balls.length - 1].wicket ? "Wicket!" : `${match.balls[match.balls.length - 1].runs} run${match.balls[match.balls.length - 1].runs === 1 ? "" : "s"} scored.`)}`
+                    : "THE MATCH IS LIVE · EVERY BALL COUNTS")}
+          </p>
 
           
 <div className="teams">
@@ -875,6 +1023,65 @@ socket.onclose = () => {
           <p className="server-status">
             Backend: <span>{serverStatus}</span>
           </p>
+
+        </section>
+
+        <section className="match-pulse" aria-labelledby="match-pulse-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">READ THE GAME</p>
+              <h2 id="match-pulse-title">Live Match Pulse</h2>
+            </div>
+            <span className="pulse-updated">Updates with every ball</span>
+          </div>
+          <div className="pulse-grid">
+            <article className="pulse-card pulse-main">
+              <span className="pulse-label">SCORING MOMENTUM</span>
+              <strong>{scoringPulse}</strong>
+              <p>{recentRuns} runs from the latest {recentInningsBalls.length} deliveries.</p>
+            </article>
+            <article className="pulse-card">
+              <span className="pulse-label">CURRENT RUN RATE</span>
+              <strong>{match?.runRate ?? "—"}</strong>
+              <p>Runs per over in this innings.</p>
+            </article>
+            <article className="pulse-card">
+              <span className="pulse-label">WICKET WATCH</span>
+              <strong>{wicketPulse}</strong>
+              <p>{match ? `${match.wickets} wickets down in innings ${match.innings}.` : "Waiting for match data."}</p>
+            </article>
+            <article className="pulse-card">
+              <span className="pulse-label">BOUNDARY COUNT</span>
+              <strong>{boundaryPulse}</strong>
+              <p>Based on the latest deliveries received.</p>
+            </article>
+          </div>
+          <p className="pulse-note">These are live statistical signals from the demo match, not predictions or external AI-generated commentary.</p>
+        </section>
+
+        <section className="ai-analyst" aria-labelledby="ai-analyst-title">
+          <div className="ai-analyst-header">
+            <div>
+              <p className="eyebrow">OPENAI-POWERED ANALYSIS</p>
+              <h2 id="ai-analyst-title">AI Match Analyst</h2>
+              <p>Get a concise reading of the match situation, recent momentum and what to watch next.</p>
+            </div>
+            <button type="button" className="ai-generate-button" onClick={loadAiInsight} disabled={aiInsightLoading || !match}>
+              {aiInsightLoading ? "Analysing..." : aiInsight ? "Refresh AI insight" : "Generate AI insight"}
+            </button>
+          </div>
+          {aiInsightLoading && <p className="ai-status">The analyst is reviewing the latest score and ball-by-ball data...</p>}
+          {aiInsightError && <p className="ai-error" role="alert">{aiInsightError}</p>}
+          {aiInsight && (
+            <div className="ai-insight-result" aria-live="polite">
+              <p>{aiInsight.insight}</p>
+              <small>Generated for {aiInsight.snapshot?.battingTeam || "the batting side"} · {aiInsight.snapshot?.score || "score unavailable"} · {aiInsight.snapshot?.overs || "overs unavailable"} overs</small>
+            </div>
+          )}
+          {aiInsight && aiInsight.snapshot?.lastBallSeq !== (match?.balls?.length ? match.balls[match.balls.length - 1].seq : 0) && (
+            <p className="ai-status">New deliveries have arrived since this analysis. Refresh to analyse the latest score.</p>
+          )}
+          <p className="ai-disclaimer">AI analysis is based only on the simulated match data available to Krikbuzz Live. It is not a live sports feed or a guaranteed prediction.</p>
         </section>
 
 <section className="recent-over">
@@ -927,15 +1134,10 @@ socket.onclose = () => {
           ) : (
             commentary.map((ball) => (
               <article className="commentary-card" key={ball.seq}>
-                <strong>
-                  {Math.floor((ball.seq - 1) / 6)}.
-                  {((ball.seq - 1) % 6) + 1}
-                </strong>
-                <span>
-                  {ball.commentary ||
-                    (ball.wicket ? "WICKET!" : `${ball.runs} runs`)}
-                </span>
-                <small>Score update #{ball.seq}</small>
+                <strong className="commentary-over">{ball.over}.{ball.ballInOver}</strong>
+                <span className="commentary-event">{ball.wicket ? "WICKET" : ball.runs === 6 ? "SIX" : ball.runs === 4 ? "FOUR" : `${ball.runs} RUN${ball.runs === 1 ? "" : "S"}`}</span>
+                <p className="commentary-text">{ball.commentary || (ball.wicket ? "A wicket falls!" : `${ball.runs} runs added to the total.`)}</p>
+                <small>{ball.battingTeam} · {ball.innings === 1 ? "1st" : "2nd"} innings · Delivery #{ball.seq}</small>
               </article>
             ))
           )}
@@ -958,7 +1160,7 @@ socket.onclose = () => {
   <div className="feature-icon">🎯</div>
   <h3>Predict the Next Over</h3>
 
-  <p>How many runs will be scored in the next over?</p>
+  <p>Predict the upcoming over's runs. You can join before that over begins.</p>
 
   <div className="prediction-options">
     {[
@@ -990,7 +1192,6 @@ socket.onclose = () => {
       predictionLoading ||
       hasSubmittedCurrentPrediction ||
       !match ||
-      match.legalBalls % 6 !== 0 ||
       match.legalBalls >= 120 ||
       match.wickets >= 10 ||
       match.status !== "live"
@@ -1029,10 +1230,26 @@ socket.onclose = () => {
       </button>
     </article>
 
-    <article className="feature-card" id="chat">
+    <article className="feature-card fan-zone-card" id="fan-zone-card">
       <div className="feature-icon">💬</div>
       <h3>Fan Zone</h3>
-      <p>Join the conversation and share your match reactions.</p>
+      <p>Follow the live conversation, react to every over and talk cricket with other fans.</p>
+      <div className="fan-zone-stats">
+        <span><strong>{chatMessages.length}</strong> recent messages</span>
+        <span>Live match discussion</span>
+      </div>
+      {chatMessages.length > 0 && (
+        <p className="fan-zone-latest">
+          Latest: <strong>{chatMessages[chatMessages.length - 1].username}</strong> — {chatMessages[chatMessages.length - 1].content}
+        </p>
+      )}
+      <button
+        type="button"
+        className="fan-zone-cta"
+        onClick={() => document.getElementById("fan-chat-room")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      >
+        Open Fan Zone <span aria-hidden="true">→</span>
+      </button>
     </article>
 
   </div>
@@ -1097,13 +1314,18 @@ socket.onclose = () => {
 )}
 
 
-<section className="fan-chat">
+<section className="fan-chat" id="fan-chat-room">
 
   {/* Chat Header */}
   <div className="chat-header">
     <div>
       <h2>Fan Zone Live Chat</h2>
       <p>Discuss every delivery with other cricket fans.</p>
+      <p className="chat-identity">
+        {authUser
+          ? <>Chatting as <strong>{authUser.username}</strong></>
+          : "You can follow the conversation, but must log in to send messages."}
+      </p>
     </div>
 
     <div>
@@ -1171,30 +1393,42 @@ socket.onclose = () => {
   </div>
 
   {/* Chat Input */}
-  <div className="chat-input-area">
-    <input
-      type="text"
-      placeholder={
-        authUser
-          ? "Type your message..."
-          : "Login to join the conversation"
-      }
-      value={chatInput}
-      onChange={(e) => setChatInput(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") sendChatMessage();
-      }}
-      maxLength={300}
-      disabled={!authUser}
-    />
-
-    <button
-      onClick={sendChatMessage}
-      disabled={!authUser || !chatInput.trim()}
-    >
-      Send
-    </button>
-  </div>
+  {authUser ? (
+    <div className="chat-input-area">
+      <input
+        type="text"
+        placeholder="Share your match reaction..."
+        value={chatInput}
+        onChange={(e) => setChatInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") sendChatMessage();
+        }}
+        maxLength={300}
+        aria-label="Chat message"
+      />
+      <button onClick={sendChatMessage} disabled={!chatInput.trim()}>
+        Send
+      </button>
+    </div>
+  ) : (
+    <div className="chat-login-gate">
+      <div>
+        <strong>Join the conversation</strong>
+        <p>Log in to send messages and take part in the live fan discussion.</p>
+      </div>
+      <button
+        type="button"
+        className="login"
+        onClick={() => {
+          setAuthMode("login");
+          setAuthMessage("");
+          setShowAuth(true);
+        }}
+      >
+        Login to chat
+      </button>
+    </div>
+  )}
 
   {chatMessage && (
     <p className="chat-feedback">{chatMessage}</p>
