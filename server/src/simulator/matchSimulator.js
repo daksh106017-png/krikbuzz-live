@@ -303,7 +303,7 @@ function startSimulator(onBall = () => {}) {
       console.log("New delivery:", ball);
       onBall(ball);
     }
-  }, 3000);
+  }, 5000);
 }
 
 export {
