@@ -318,7 +318,7 @@ function startSimulator(onBall = () => {}) {
         matchEvents.emit("update", { type: "commentary_update", seq: ball.seq, commentary });
       }).catch((error) => console.warn("Commentary update failed:", error.message));
     }
-  }, 2500);
+  }, 5500);
 }
 
 export {
