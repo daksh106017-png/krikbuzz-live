@@ -150,6 +150,10 @@ db.prepare(`
   0,
   0
 );
+db.prepare(`
+  INSERT OR IGNORE INTO match_counters (match_id, last_seq)
+  VALUES ('demo', COALESCE((SELECT MAX(seq) FROM balls WHERE match_id = 'demo'), 0))
+`).run();
 
 // Repair demo-match state left behind by older simulator versions that did not
 // enforce the T20 innings limits. Preserve valid in-progress matches.
