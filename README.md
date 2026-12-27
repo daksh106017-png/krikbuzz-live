@@ -76,9 +76,9 @@ npm run build
 
 ## Deploy the backend on Render
 
-This repository includes a Render Blueprint in `render.yaml`. In Render, choose **New → Blueprint**, connect this GitHub repository, and select the deployment branch containing this file. Review the service and persistent-disk settings before applying.
+This repository includes a Render Blueprint in `render.yaml`. The current Blueprint uses Render's **free** web-service plan so the app can be tested without entering payment details. In Render, choose **New → Blueprint**, connect this GitHub repository, and select the deployment branch containing this file.
 
-The backend service uses the `server/` directory, listens on Render's assigned `PORT`, and stores SQLite data on a persistent disk mounted at `/var/data`. The disk is important: without persistent storage, user accounts, predictions, and chat history can be lost when the service restarts or redeploys. Render persistent disks require a paid service plan.
+The free service does not include a persistent disk and may spin down after inactivity. Its local SQLite database is ephemeral: user accounts, predictions, and chat history can be lost when the service restarts, spins down, or redeploys. Treat this as a testing deployment, not production storage. Upgrade to a paid service with persistent storage before relying on saved user data.
 
 After the service is created, add these environment variables in its Environment settings:
 - `JWT_SECRET`: a private random value of at least 32 characters.
