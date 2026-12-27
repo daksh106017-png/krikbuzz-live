@@ -2,7 +2,6 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import jwt from "jsonwebtoken";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import matchEvents from "./utils/matchEvents.js";
@@ -10,6 +9,7 @@ import authRoutes from "./routes/authRoutes.js";
 import predictionRoutes from "./routes/predictionRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import aiInsightRoutes from "./routes/aiInsightRoutes.js";
+import { consumeWebSocketTicket } from "./utils/wsTickets.js";
 import {
   getMatchData,
   getBallsSince,
@@ -161,20 +161,13 @@ server.on("upgrade", (request, socket, head) => {
     return;
   }
 
-  const token = url.searchParams.get("token");
+  const ticket = url.searchParams.get("ticket");
 
   let authenticatedUser = null;
 
-  if (token) {
-    try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      authenticatedUser = {
-        id: decoded.id,
-        username: decoded.username,
-        role: decoded.role
-      };
-    } catch (error) {
+  if (ticket) {
+    authenticatedUser = consumeWebSocketTicket(ticket);
+    if (!authenticatedUser) {
       socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
       socket.destroy();
       return;
