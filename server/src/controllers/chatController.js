@@ -26,9 +26,10 @@ async function createChatMessage(user, rawText, clients) {
   const content = rawText.trim();
   if (!content || content.length > 300) return { status: 400, error: "Message must contain 1–300 characters." };
 
+  // Apply the per-user limit before invoking the external AI moderation service.
+  if (!consumeRateLimit(user.id)) return { status: 429, error: "Maximum 5 messages per 10 seconds." };
   const moderation = await moderateChatMessage(content);
   if (!moderation.allowed) return { status: 422, error: moderation.reason || "This message was blocked by chat moderation." };
-  if (!consumeRateLimit(user.id)) return { status: 429, error: "Maximum 5 messages per 10 seconds." };
 
   const saved = db.prepare(`
     INSERT INTO chat_messages (user_id, username, content)

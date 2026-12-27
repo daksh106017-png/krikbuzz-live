@@ -35,6 +35,8 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 }
 
 const app = express();
+// Render terminates TLS/proxies requests; trust only its single forwarding hop.
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 5000;
 
 const allowedOrigins = (process.env.CORS_ORIGINS || "")

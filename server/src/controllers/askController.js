@@ -1,5 +1,6 @@
 import db from "../config/database.js";
 import { answerWithMatchContext } from "../services/aiService.js";
+import { buildDemoScorecard } from "../services/demoScorecard.js";
 
 export async function askMatch(req, res) {
   const question = req.body?.question;
@@ -11,7 +12,7 @@ export async function askMatch(req, res) {
   if (!match) return res.status(404).json({ error: "Match not found" });
 
   const balls = db.prepare(`
-    SELECT innings, over_number, ball_in_over, runs, wicket, legal, batting_team, seq
+    SELECT innings, over_number AS over, ball_in_over AS ballInOver, runs, wicket, legal, batting_team AS battingTeam, seq
     FROM balls WHERE match_id = ? AND cycle = ? ORDER BY seq ASC
   `).all(req.params.id, match.cycle);
 
@@ -21,6 +22,28 @@ export async function askMatch(req, res) {
     GROUP BY innings, over_number
     ORDER BY runs DESC, innings ASC, over_number ASC LIMIT 1
   `).get(req.params.id, match.cycle);
+
+  const inningsNumbers = [...new Set([1, 2, match.innings, ...balls.map((ball) => ball.innings)])].sort();
+  const scorecards = inningsNumbers.map((innings) => {
+    const inningsBalls = balls.filter((ball) => Number(ball.innings) === Number(innings));
+    const battingTeam = inningsBalls[0]?.battingTeam || (innings === match.innings ? match.batting_team : (innings === 1 ? match.team1 : match.team2));
+    return {
+      innings,
+      battingTeam,
+      bowlingTeam: battingTeam === match.team1 ? match.team2 : match.team1,
+      ...buildDemoScorecard(inningsBalls, battingTeam)
+    };
+  });
+
+  const currentScorecard = scorecards.find((scorecard) => scorecard.innings === match.innings);
+  const allBatters = scorecards.flatMap((scorecard) => scorecard.batting
+    .filter((player) => player.balls > 0 || player.out)
+    .map((player) => ({ ...player, team: scorecard.battingTeam, innings: scorecard.innings })));
+  const allBowlers = scorecards.flatMap((scorecard) => scorecard.bowling
+    .filter((player) => player.balls > 0)
+    .map((player) => ({ ...player, team: scorecard.bowlingTeam, innings: scorecard.innings })));
+  const topScorer = [...allBatters].sort((a, b) => b.runs - a.runs || b.balls - a.balls)[0] || null;
+  const topBowler = [...allBowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0] || null;
 
   const context = {
     match: {
@@ -42,7 +65,15 @@ export async function askMatch(req, res) {
       over: topOver.over_number + 1,
       runs: topOver.runs
     } : null,
-    playerScorecardsAvailable: false,
+    playerScorecardsAvailable: true,
+    demoPlayerStatistics: "Fictional demo lineups. Player figures are derived from simulated deliveries and are not real-world match statistics.",
+    currentBattingScorecard: currentScorecard?.batting || [],
+    currentBowlingScorecard: currentScorecard?.bowling || [],
+    currentBatters: currentScorecard?.currentBatters || [],
+    currentBowler: currentScorecard?.currentBowler || null,
+    inningsScorecards: scorecards.map(({ innings, battingTeam, bowlingTeam, batting, bowling }) => ({
+      innings, battingTeam, bowlingTeam, batting, bowling
+    })),
     inningsTotals: db.prepare(`
       SELECT innings, SUM(runs) AS runs, SUM(wicket) AS wickets,
              SUM(legal) AS legalBalls
@@ -51,8 +82,38 @@ export async function askMatch(req, res) {
   };
 
   const q = question.trim();
-  if (/top scorer|most runs by (a )?player|leading batter|highest individual score|\b(player|batter|batsman|bowler|wicket taker)\b|how many runs did .+ score|score of .+/i.test(q)) {
-    return res.json({ answer: "Player-level batting figures are not stored yet, so I can't identify the top scorer without guessing." });
+  const lowerQuestion = q.toLowerCase();
+  const mentionedBatter = allBatters.find((player) => lowerQuestion.includes(player.name.toLowerCase()));
+  const mentionedBowler = allBowlers.find((player) => lowerQuestion.includes(player.name.toLowerCase()));
+
+  if (/top scorer|most runs by (a )?player|leading batter|highest individual score|who scored (the )?most/i.test(q)) {
+    if (!topScorer) return res.json({ answer: "No batter has faced a delivery in this demo match yet." });
+    return res.json({ answer: `${topScorer.name} (${topScorer.team}) is the leading demo scorer with ${topScorer.runs} runs from ${topScorer.balls} balls in innings ${topScorer.innings}.` });
+  }
+
+  if (mentionedBowler && /wicket|bowling|over|economy|run|figure|how many/i.test(q)) {
+    return res.json({ answer: `${mentionedBowler.name} (${mentionedBowler.team}) has ${mentionedBowler.balls ? `${Math.floor(mentionedBowler.balls / 6)}.${mentionedBowler.balls % 6} overs` : "not bowled yet"}, ${mentionedBowler.runs} runs conceded and ${mentionedBowler.wickets} wickets in this demo match.` });
+  }
+
+  if (mentionedBatter && /run|score|batt|out|strike rate|how many/i.test(q)) {
+    return res.json({ answer: `${mentionedBatter.name} (${mentionedBatter.team}) has ${mentionedBatter.runs} runs from ${mentionedBatter.balls} balls, with ${mentionedBatter.fours} fours and ${mentionedBatter.sixes} sixes in this demo innings. ${mentionedBatter.out ? "The batter is out." : "The batter is not out."}` });
+  }
+
+  if (/current batter|who is batting|batting now|at the crease|who is on strike/i.test(q)) {
+    const batters = currentScorecard?.currentBatters || [];
+    if (!batters.length) return res.json({ answer: "The current innings has ended; no batters are at the crease." });
+    return res.json({ answer: `At the crease: ${batters.map((player) => `${player.name} (${player.runs} off ${player.balls})`).join(" and ")}.` });
+  }
+
+  if (/current bowler|who is bowling|bowler now/i.test(q)) {
+    const bowler = currentScorecard?.currentBowler;
+    if (!bowler) return res.json({ answer: "No bowler has delivered a ball yet." });
+    return res.json({ answer: `${bowler.name} is the current demo bowler: ${Math.floor(bowler.balls / 6)}.${bowler.balls % 6} overs, ${bowler.runs} runs and ${bowler.wickets} wickets.` });
+  }
+
+  if (/best bowler|most wickets|leading wicket taker|top wicket taker/i.test(q)) {
+    if (!topBowler) return res.json({ answer: "No bowler has delivered a ball in this demo match yet." });
+    return res.json({ answer: `${topBowler.name} (${topBowler.team}) leads the demo bowling figures with ${topBowler.wickets} wickets for ${topBowler.runs} runs in innings ${topBowler.innings}.` });
   }
 
   if (/current score|score now|how many runs|runs and wickets/i.test(q)) {
@@ -70,6 +131,6 @@ export async function askMatch(req, res) {
 
   const aiAnswer = await answerWithMatchContext(q, context);
   return res.json({
-    answer: aiAnswer || "I can't answer that from the available match data. Try asking about the current score, batting team, or highest-scoring over."
+    answer: aiAnswer || "I can't answer that from the available match data. Try asking about the current score, batting team, top scorer, current bowler, or highest-scoring over."
   });
 }
