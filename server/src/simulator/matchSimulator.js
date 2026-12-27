@@ -1,6 +1,7 @@
 
 import db from "../config/database.js";
 import matchEvents from "../utils/matchEvents.js";
+import { generateBallCommentary } from "../services/aiService.js";
 
 const outcomes = [
   { runs: 0, wicket: false },
@@ -190,10 +191,7 @@ function generateBall() {
 
   const ball = {
     type: "ball",
-    seq: db.prepare(`
-      SELECT COALESCE(MAX(seq), 0) + 1 AS nextSeq
-      FROM balls WHERE match_id = ?
-    `).get("demo").nextSeq,
+    seq: db.prepare("SELECT last_seq + 1 AS nextSeq FROM match_counters WHERE match_id = ?").get("demo").nextSeq,
     innings: match.innings,
     over: Math.floor(match.legalBalls / 6),
     ballInOver: (match.legalBalls % 6) + 1,
@@ -206,6 +204,7 @@ function generateBall() {
   ball.commentary = getCommentary(ball);
 
   const saveBall = db.transaction(() => {
+    db.prepare("UPDATE match_counters SET last_seq = ? WHERE match_id = ?").run(ball.seq, "demo");
     db.prepare(`
       INSERT INTO balls
       (match_id, seq, innings, over_number, ball_in_over,
@@ -302,8 +301,15 @@ function startSimulator(onBall = () => {}) {
     if (ball) {
       console.log("New delivery:", ball);
       onBall(ball);
+      // AI commentary runs after the delivery is already persisted and broadcast.
+      generateBallCommentary(ball).then((commentary) => {
+        if (!commentary) return;
+        db.prepare("UPDATE balls SET commentary = ? WHERE match_id = ? AND seq = ?")
+          .run(commentary, "demo", ball.seq);
+        matchEvents.emit("update", { type: "commentary_update", seq: ball.seq, commentary });
+      }).catch((error) => console.warn("Commentary update failed:", error.message));
     }
-  }, 5000);
+  }, 2500);
 }
 
 export {
