@@ -31,6 +31,7 @@ db.exec(`
     runs INTEGER NOT NULL DEFAULT 0,
     wickets INTEGER NOT NULL DEFAULT 0,
     legal_balls INTEGER NOT NULL DEFAULT 0,
+    cycle INTEGER NOT NULL DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS balls (
@@ -44,6 +45,7 @@ db.exec(`
     wicket INTEGER NOT NULL DEFAULT 0,
     legal INTEGER NOT NULL DEFAULT 1,
     batting_team TEXT NOT NULL,
+    cycle INTEGER NOT NULL DEFAULT 1,
     commentary TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(match_id, seq),
@@ -76,6 +78,16 @@ db.exec(`
     FOREIGN KEY(match_id) REFERENCES matches(id)
   );
 `);
+
+// Add cycle identifiers to databases created by earlier app versions.
+const matchColumns = db.prepare("PRAGMA table_info(matches)").all();
+if (!matchColumns.some((column) => column.name === "cycle")) {
+  db.exec("ALTER TABLE matches ADD COLUMN cycle INTEGER NOT NULL DEFAULT 1");
+}
+const ballColumns = db.prepare("PRAGMA table_info(balls)").all();
+if (!ballColumns.some((column) => column.name === "cycle")) {
+  db.exec("ALTER TABLE balls ADD COLUMN cycle INTEGER NOT NULL DEFAULT 1");
+}
 
 db.prepare(`
   INSERT OR IGNORE INTO matches
