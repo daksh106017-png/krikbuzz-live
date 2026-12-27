@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test",
+    "test": "node test/authStore.test.js",
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
     "create:admin": "node src/createAdmin.js"
