@@ -12,15 +12,15 @@ export async function askMatch(req, res) {
 
   const balls = db.prepare(`
     SELECT innings, over_number, ball_in_over, runs, wicket, legal, batting_team, seq
-    FROM balls WHERE match_id = ? ORDER BY seq ASC
-  `).all(req.params.id);
+    FROM balls WHERE match_id = ? AND cycle = ? ORDER BY seq ASC
+  `).all(req.params.id, match.cycle);
 
   const topOver = db.prepare(`
     SELECT innings, over_number, SUM(runs) AS runs
-    FROM balls WHERE match_id = ?
+    FROM balls WHERE match_id = ? AND cycle = ?
     GROUP BY innings, over_number
     ORDER BY runs DESC, innings ASC, over_number ASC LIMIT 1
-  `).get(req.params.id);
+  `).get(req.params.id, match.cycle);
 
   const context = {
     match: {
@@ -46,8 +46,8 @@ export async function askMatch(req, res) {
     inningsTotals: db.prepare(`
       SELECT innings, SUM(runs) AS runs, SUM(wicket) AS wickets,
              SUM(legal) AS legalBalls
-      FROM balls WHERE match_id = ? GROUP BY innings ORDER BY innings
-    `).all(req.params.id)
+      FROM balls WHERE match_id = ? AND cycle = ? GROUP BY innings ORDER BY innings
+    `).all(req.params.id, match.cycle)
   };
 
   const q = question.trim();
