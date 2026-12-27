@@ -650,7 +650,7 @@ socket.onclose = () => {
 
 {showAuth && (
   <div className="auth-backdrop" onMouseDown={(event) => {
-    if (event.target === event.currentTarget) setShowAuth(false);
+    if (!authLoading && event.target === event.currentTarget) setShowAuth(false);
   }}>
     <section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-busy={authLoading}>
       <button className="auth-close" type="button" aria-label="Close authentication" onClick={() => !authLoading && setShowAuth(false)} disabled={authLoading}>×</button>
