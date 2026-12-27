@@ -1,6 +1,5 @@
-const windows = new Map();
-
 export function createRateLimiter({ windowMs, max, message }) {
+  const windows = new Map();
   if (!Number.isInteger(windowMs) || windowMs < 1 || !Number.isInteger(max) || max < 1) {
     throw new TypeError("Rate limiter requires positive integer windowMs and max values");
   }
