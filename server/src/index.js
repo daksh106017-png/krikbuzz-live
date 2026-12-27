@@ -7,6 +7,8 @@ import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import { authenticateToken, requireRole } from "./middleware/authMiddleware.js";
 import { askMatch } from "./controllers/askController.js";
+import { generateBallCommentary } from "./services/aiService.js";
+import db from "./config/database.js";
 import matchEvents from "./utils/matchEvents.js";
 import authRoutes from "./routes/authRoutes.js";
 import predictionRoutes from "./routes/predictionRoutes.js";
@@ -53,6 +55,11 @@ app.post("/api/matches/:id/simulate", authenticateToken, requireRole("admin"), (
   const ball = generateBall();
   if (!ball) return res.status(409).json({ error: "The simulator is paused or the match is transitioning." });
   broadcastBall(ball);
+  generateBallCommentary(ball).then((commentary) => {
+    if (!commentary) return;
+    db.prepare("UPDATE balls SET commentary = ? WHERE match_id = ? AND seq = ?").run(commentary, "demo", ball.seq);
+    matchEvents.emit("update", { type: "commentary_update", seq: ball.seq, commentary });
+  }).catch((error) => console.warn("Commentary update failed:", error.message));
   res.status(201).json({ ball });
 });
 app.post("/api/matches/:id/chat", authenticateToken, async (req, res) => {
