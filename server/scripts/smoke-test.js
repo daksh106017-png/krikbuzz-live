@@ -156,10 +156,12 @@ db.prepare(`
   SET innings = 1, batting_team = team1, runs = 100, wickets = 4, legal_balls = 120
   WHERE id = 'demo'
 `).run();
-const { generateBall, getMatchData } = await import("../src/simulator/matchSimulator.js");
+const { generateBall, getMatchData, resumeSimulator, pauseSimulator } = await import("../src/simulator/matchSimulator.js");
+resumeSimulator();
 generateBall();
 assert.equal(getMatchData().innings, 2);
 assert.equal(getMatchData().legalBalls, 0);
+pauseSimulator();
 console.log("PASS T20 20-over innings limit");
 db.prepare(`
   UPDATE matches
