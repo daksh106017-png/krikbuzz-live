@@ -4,6 +4,24 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import WebSocket from "ws";
 import db from "../src/config/database.js";
+import { buildDemoScorecard } from "../src/services/demoScorecard.js";
+
+const demoScorecard = buildDemoScorecard([
+  { seq: 1, over: 0, ballInOver: 1, runs: 4, wicket: false, legal: true },
+  { seq: 2, over: 0, ballInOver: 2, runs: 1, wicket: false, legal: true },
+  { seq: 3, over: 0, ballInOver: 3, runs: 0, wicket: true, legal: true },
+  { seq: 4, over: 0, ballInOver: 4, runs: 6, wicket: false, legal: true }
+], "India");
+assert.equal(demoScorecard.batting[0].name, "Rohit Sharma");
+assert.equal(demoScorecard.batting[0].runs, 5);
+assert.equal(demoScorecard.batting[0].balls, 2);
+assert.equal(demoScorecard.batting[1].out, true);
+assert.equal(demoScorecard.batting[2].runs, 6);
+assert.equal(demoScorecard.bowling[0].wickets, 1);
+assert.equal(demoScorecard.bowling[0].runs, 11);
+assert.equal(demoScorecard.currentBatters[0].name, "Virat Kohli");
+assert.equal(demoScorecard.partnership.runs, 6);
+console.log("PASS deterministic demo batting, bowling, strike rotation and partnership scorecard");
 
 const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:5000";
 const wsBaseUrl = baseUrl.replace(/^http/, "ws");
@@ -263,11 +281,11 @@ const askScore = await request("/api/matches/demo/ask", {
 });
 assert.equal(askScore.response.status, 200);
 assert.match(askScore.data.answer, /0\/0/);
-const askUnsupported = await request("/api/matches/demo/ask", {
+const askTopScorer = await request("/api/matches/demo/ask", {
   method: "POST",
   body: JSON.stringify({ question: "Who is the top scorer?" })
 });
-assert.match(askUnsupported.data.answer, /not stored|can't identify/i);
+assert.match(askTopScorer.data.answer, /top scorer|No batter has faced/i);
 const guestHttpChat = await request("/api/matches/demo/chat", {
   method: "POST",
   body: JSON.stringify({ text: "Guest must not post" })
