@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import WebSocket from "ws";
 import db from "../src/config/database.js";
 
@@ -8,7 +9,7 @@ const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:5000";
 const wsBaseUrl = baseUrl.replace(/^http/, "ws");
 const adminEmail = process.env.ADMIN_EMAIL || "ci-admin@example.com";
 const adminPassword = process.env.ADMIN_PASSWORD || "ci-test-password-at-least-12";
-const fanEmail = "ci-fan@example.com";
+const fanEmail = "ci-fan@gmail.com";
 const fanPassword = "ci-fan-password-at-least-12";
 
 async function request(path, { token, ...options } = {}) {
@@ -191,14 +192,17 @@ const signup = await request("/api/auth/signup", {
   method: "POST",
   body: JSON.stringify({
     username: "CI Fan",
-    email: fanEmail,
+    email: "ci-fan@example.com",
     password: fanPassword
   })
 });
-assert.equal(signup.response.status, 201);
-const fanToken = signup.data.token;
+assert.equal(signup.response.status, 400);
+assert.match(signup.data.error, /gmail/i);
+const fanPasswordHash = await bcrypt.hash(fanPassword, 12);
+const fanInsert = db.prepare("INSERT INTO users (username, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'fan', 1)").run("CI Fan", fanEmail, fanPasswordHash);
+const fanToken = jwt.sign({ id: Number(fanInsert.lastInsertRowid), username: "CI Fan", role: "fan" }, process.env.JWT_SECRET, { expiresIn: "7d" });
 assert.ok(fanToken);
-console.log("PASS fan signup");
+console.log("PASS verified fan account fixture");
 
 const unavailableResetEmail = await request("/api/auth/forgot-password", {
   method: "POST",
@@ -209,13 +213,13 @@ console.log("PASS password reset email reports missing provider configuration sa
 
 const resetTokenForTest = "a".repeat(64);
 const resetTokenHash = createHash("sha256").update(resetTokenForTest).digest("hex");
-db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+30 minutes'))").run(signup.data.user.id, resetTokenHash);
+db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+30 minutes'))").run(Number(fanInsert.lastInsertRowid), resetTokenHash);
 const resetPasswordResponse = await request("/api/auth/reset-password", {
   method: "POST",
   body: JSON.stringify({ token: resetTokenForTest, password: "ci-new-password-at-least-12" })
 });
 assert.equal(resetPasswordResponse.response.status, 200);
-const updatedFan = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(signup.data.user.id);
+const updatedFan = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(Number(fanInsert.lastInsertRowid));
 assert.ok(await bcrypt.compare("ci-new-password-at-least-12", updatedFan.password_hash));
 const reusedResetToken = await request("/api/auth/reset-password", {
   method: "POST",
