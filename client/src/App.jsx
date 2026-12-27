@@ -830,15 +830,13 @@ socket.onclose = () => {
     if (ball.legal !== false) bowler.balls += 1;
     bowler.runs += runs;
   });
-  const currentBatters = [
+  const currentBatters = match?.wickets >= 10 || match?.legalBalls >= 120 ? [] : [
     battingCard[Math.min(strikerIndex, battingCard.length - 1)],
     battingCard[Math.min(nonStrikerIndex, battingCard.length - 1)]
   ];
-  const currentBowler = bowlingCard[
-    currentInningsBalls.length
-      ? Math.floor(Number(currentInningsBalls[currentInningsBalls.length - 1].over || 0)) % bowlingCard.length
-      : 0
-  ];
+  const currentBowler = currentInningsBalls.length
+    ? bowlingCard[Math.floor(Number(currentInningsBalls[currentInningsBalls.length - 1].over || 0)) % bowlingCard.length]
+    : null;
   const lastWicketIndex = currentInningsBalls.map((ball) => Boolean(ball.wicket)).lastIndexOf(true);
   const currentPartnershipBalls = currentInningsBalls.slice(lastWicketIndex + 1);
   const currentPartnershipRuns = currentPartnershipBalls.reduce(
@@ -1114,7 +1112,7 @@ socket.onclose = () => {
       <tbody>
         {battingCard.filter((player) => player.balls > 0 || player.out || currentBatters.some((item) => item.name === player.name)).map((player) => (
           <tr key={player.name}>
-            <td><strong>{player.name}</strong><small>{player.out ? "Out" : currentBatters.some((item) => item.name === player.name) ? "At crease" : "Not out"}</small></td>
+            <td><strong>{player.name}</strong><small>{player.out ? "Out" : currentBatters[0]?.name === player.name ? "On strike" : currentBatters[1]?.name === player.name ? "Non-striker" : "Not out"}</small></td>
             <td>{player.runs}</td><td>{player.balls}</td><td>{player.fours}</td><td>{player.sixes}</td>
             <td>{player.balls ? (player.runs / player.balls * 100).toFixed(1) : "—"}</td>
           </tr>
@@ -1124,9 +1122,9 @@ socket.onclose = () => {
   </div>
   <div className="scorecard-current">
     <span>At crease</span>
-    <strong>{currentBatters.map((player) => player.name).join("  ·  ")}</strong>
+    <strong>{currentBatters.length ? currentBatters.map((player, index) => `${player.name} (${player.runs} off ${player.balls})${index === 0 ? " *" : ""}`).join("  ·  ") : "Innings complete"}</strong>
     <span>Current bowler</span>
-    <strong>{currentBowler.name} · {Math.floor(currentBowler.balls / 6)}.{currentBowler.balls % 6} overs · {currentBowler.runs} runs · {currentBowler.wickets} wickets</strong>
+    <strong>{currentBowler ? `${currentBowler.name} · ${Math.floor(currentBowler.balls / 6)}.${currentBowler.balls % 6} overs · ${currentBowler.runs} runs · ${currentBowler.wickets} wickets` : "Waiting for first delivery"}</strong>
   </div>
   <div className="scorecard-current-partnership">
     <span>Current partnership</span>
@@ -1136,7 +1134,7 @@ socket.onclose = () => {
     <table className="scorecard-table bowling-table">
       <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Eco</th></tr></thead>
       <tbody>
-        {bowlingCard.filter((player) => player.balls > 0 || player.name === currentBowler.name).map((player) => (
+        {bowlingCard.filter((player) => player.balls > 0 || (currentBowler && player.name === currentBowler.name)).map((player) => (
           <tr key={player.name}><td><strong>{player.name}</strong></td>
             <td>{Math.floor(player.balls / 6)}.{player.balls % 6}</td><td>{player.runs}</td><td>{player.wickets}</td>
             <td>{player.balls ? (player.runs / (player.balls / 6)).toFixed(2) : "—"}</td>
