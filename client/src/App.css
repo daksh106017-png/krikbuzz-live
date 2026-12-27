@@ -1363,3 +1363,23 @@ input,textarea,select,.chat-input-area input,.auth-panel input {
 .auth-panel .auth-secondary{margin-top:14px}
 .auth-feedback{overflow-wrap:anywhere}
 @media(max-width:560px){.live-matches-overview{padding:18px 14px}.live-matches-heading{align-items:flex-start}.live-match-item{align-items:flex-start;flex-direction:column}.live-match-count{padding:7px 9px}}
+
+
+/* Fan Zone: balanced feature cards and a clear path into live chat */
+.feature-grid { width: 100%; max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.feature-grid > .feature-card { display: flex; flex-direction: column; min-width: 0; min-height: 300px; }
+.fan-zone-card { border-color: rgba(32, 215, 138, .3) !important; background: radial-gradient(circle at 100% 0%, rgba(32, 215, 138, .09), transparent 52%), #080808 !important; }
+.fan-zone-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.fan-zone-stats span { padding: 7px 9px; border: 1px solid #292929; border-radius: 8px; color: #a3a3a3; font-size: 11px; }
+.fan-zone-stats strong { color: #20d78a !important; }
+.fan-zone-latest { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 0 0 16px !important; color: #999 !important; font-size: 12px !important; }
+.fan-zone-latest strong { color: #f5f5f5 !important; }
+.fan-zone-cta { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin-top: auto; padding: 0 14px; border: 1px solid rgba(32, 215, 138, .45); border-radius: 10px; background: rgba(32, 215, 138, .1); color: #20d78a; font-weight: 800; cursor: pointer; }
+.fan-zone-cta:hover { background: rgba(32, 215, 138, .17); }
+#fan-chat-room { scroll-margin-top: 24px; }
+.chat-login-gate { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 15px; padding: 17px; border: 1px solid #2b3b32; border-radius: 12px; background: #07100b; }
+.chat-login-gate strong { color: #f5f5f5; }
+.chat-login-gate p { margin: 5px 0 0; color: #a3a3a3; font-size: 12px; line-height: 1.5; }
+.chat-login-gate .login { flex: 0 0 auto; min-height: 42px; padding: 0 18px; border: 0; border-radius: 9px; background: #20d78a; color: #00140b; font-weight: 850; }
+@media (max-width: 900px) { .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .feature-grid > .fan-zone-card { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .feature-grid { grid-template-columns: minmax(0, 1fr); } .feature-grid > .fan-zone-card { grid-column: auto; } .feature-grid > .feature-card { min-height: 0; } .chat-login-gate { align-items: stretch; flex-direction: column; } .chat-login-gate .login { width: 100%; min-height: 44px; } }

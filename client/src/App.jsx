@@ -21,7 +21,6 @@ const [authLoading, setAuthLoading] = useState(false);
 const [chatMessages, setChatMessages] = useState([]);
 const [chatInput, setChatInput] = useState("");
 const [chatMessage, setChatMessage] = useState("");
-const [chatDisplayName, setChatDisplayName] = useState("Guest");
 const [adminMessage, setAdminMessage] = useState("");
 const [adminLoading, setAdminLoading] = useState(false);
 useEffect(() => {
@@ -128,6 +127,13 @@ function handleLogout() {
 }
 
 function sendChatMessage() {
+  if (!authUser) {
+    setChatMessage("Please log in to join the Fan Zone conversation.");
+    setAuthMode("login");
+    setShowAuth(true);
+    return;
+  }
+
   if (!chatInput.trim()) return;
 
   if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
@@ -571,7 +577,6 @@ if (data.type === "match_reset") {
 
   // Connection confirmation
   if (data.type === "connected") {
-    setChatDisplayName(data.username || "Guest");
     console.log("WebSocket connected:", data);
     return;
   }
@@ -766,7 +771,7 @@ socket.onclose = () => {
           <a href="#commentary" onClick={() => setMobileMenuOpen(false)}>Commentary</a>
           <a href="#predictions" onClick={() => setMobileMenuOpen(false)}>Predictions</a>
           <a href="#leaderboard" onClick={() => setMobileMenuOpen(false)}>Leaderboard</a>
-          <a href="#chat" onClick={() => setMobileMenuOpen(false)}>Fan Zone</a>
+          <a href="#fan-chat-room" onClick={() => setMobileMenuOpen(false)}>Fan Zone</a>
         </nav>
        
 {authUser ? (
@@ -1203,10 +1208,26 @@ socket.onclose = () => {
       </button>
     </article>
 
-    <article className="feature-card" id="chat">
+    <article className="feature-card fan-zone-card" id="fan-zone-card">
       <div className="feature-icon">💬</div>
       <h3>Fan Zone</h3>
-      <p>Join the conversation and share your match reactions.</p>
+      <p>Follow the live conversation, react to every over and talk cricket with other fans.</p>
+      <div className="fan-zone-stats">
+        <span><strong>{chatMessages.length}</strong> recent messages</span>
+        <span>Live match discussion</span>
+      </div>
+      {chatMessages.length > 0 && (
+        <p className="fan-zone-latest">
+          Latest: <strong>{chatMessages[chatMessages.length - 1].username}</strong> — {chatMessages[chatMessages.length - 1].content}
+        </p>
+      )}
+      <button
+        type="button"
+        className="fan-zone-cta"
+        onClick={() => document.getElementById("fan-chat-room")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      >
+        Open Fan Zone <span aria-hidden="true">→</span>
+      </button>
     </article>
 
   </div>
@@ -1271,7 +1292,7 @@ socket.onclose = () => {
 )}
 
 
-<section className="fan-chat">
+<section className="fan-chat" id="fan-chat-room">
 
   {/* Chat Header */}
   <div className="chat-header">
@@ -1279,8 +1300,9 @@ socket.onclose = () => {
       <h2>Fan Zone Live Chat</h2>
       <p>Discuss every delivery with other cricket fans.</p>
       <p className="chat-identity">
-        Chatting as <strong>{authUser?.username || chatDisplayName}</strong>
-        {!authUser && " · No account required"}
+        {authUser
+          ? <>Chatting as <strong>{authUser.username}</strong></>
+          : "You can follow the conversation, but must log in to send messages."}
       </p>
     </div>
 
@@ -1349,25 +1371,42 @@ socket.onclose = () => {
   </div>
 
   {/* Chat Input */}
-  <div className="chat-input-area">
-    <input
-      type="text"
-      placeholder="Type your message..."
-      value={chatInput}
-      onChange={(e) => setChatInput(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") sendChatMessage();
-      }}
-      maxLength={300}
-    />
-
-    <button
-      onClick={sendChatMessage}
-      disabled={!chatInput.trim()}
-    >
-      Send
-    </button>
-  </div>
+  {authUser ? (
+    <div className="chat-input-area">
+      <input
+        type="text"
+        placeholder="Share your match reaction..."
+        value={chatInput}
+        onChange={(e) => setChatInput(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") sendChatMessage();
+        }}
+        maxLength={300}
+        aria-label="Chat message"
+      />
+      <button onClick={sendChatMessage} disabled={!chatInput.trim()}>
+        Send
+      </button>
+    </div>
+  ) : (
+    <div className="chat-login-gate">
+      <div>
+        <strong>Join the conversation</strong>
+        <p>Log in to send messages and take part in the live fan discussion.</p>
+      </div>
+      <button
+        type="button"
+        className="login"
+        onClick={() => {
+          setAuthMode("login");
+          setAuthMessage("");
+          setShowAuth(true);
+        }}
+      >
+        Login to chat
+      </button>
+    </div>
+  )}
 
   {chatMessage && (
     <p className="chat-feedback">{chatMessage}</p>
