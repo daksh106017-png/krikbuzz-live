@@ -614,6 +614,18 @@ socket.onclose = () => {
     : null;
   const hasSubmittedCurrentPrediction = predictionSubmittedKey === currentPredictionKey;
 
+  const firstInningsBalls = (match?.balls || []).filter(ball => ball.innings === 1);
+  const firstInningsScore = firstInningsBalls.reduce(
+    (score, ball) => ({
+      runs: score.runs + (Number(ball.runs) || 0),
+      wickets: score.wickets + (ball.wicket ? 1 : 0),
+      legalBalls: score.legalBalls + (ball.legal ? 1 : 0)
+    }),
+    { runs: 0, wickets: 0, legalBalls: 0 }
+  );
+  const firstInningsOvers =
+    `${Math.floor(firstInningsScore.legalBalls / 6)}.${firstInningsScore.legalBalls % 6}`;
+
   return (
     <div className="app">
       <header className="navbar">
@@ -781,11 +793,13 @@ socket.onclose = () => {
     <strong>
       {match?.innings === 1
         ? `${match.runs}/${match.wickets}`
-        : "69/10"}
+        : `${firstInningsScore.runs}/${firstInningsScore.wickets}`}
     </strong>
 
     <small>
-      {match?.innings === 1 ? `${match.overs} Overs` : "First innings"}
+      {match?.innings === 1
+        ? `${match.overs} Overs`
+        : `${firstInningsOvers} Overs`}
     </small>
   </div>
 
