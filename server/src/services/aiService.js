@@ -1,8 +1,9 @@
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+let groqCooldownUntil = 0;
 
 async function askGroq(messages, { temperature = 0.2, max_tokens = 120 } = {}) {
   const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return null;
+  if (!apiKey || Date.now() < groqCooldownUntil) return null;
 
   const response = await fetch(GROQ_URL, {
     method: "POST",
@@ -21,6 +22,15 @@ async function askGroq(messages, { temperature = 0.2, max_tokens = 120 } = {}) {
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
+    if (response.status === 429) {
+      const retryAfterSeconds = Number(response.headers.get("retry-after"));
+      const cooldownMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+        ? Math.min(retryAfterSeconds * 1000, 5 * 60 * 1000)
+        : 60 * 1000;
+      groqCooldownUntil = Date.now() + cooldownMs;
+      console.warn(`Groq rate limit reached; pausing AI requests for ${Math.ceil(cooldownMs / 1000)} seconds and using deterministic fallbacks.`);
+      return null;
+    }
     throw new Error(`Groq request failed (${response.status}): ${detail.slice(0, 160)}`);
   }
 
