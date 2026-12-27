@@ -15,7 +15,6 @@ const [authMode, setAuthMode] = useState(initialResetToken ? "reset-password" : 
 const [showAuth, setShowAuth] = useState(Boolean(initialResetToken));
 const [passwordResetToken, setPasswordResetToken] = useState(initialResetToken);
 const [confirmPassword, setConfirmPassword] = useState("");
-const [signupOtp, setSignupOtp] = useState("");
 const [authUser, setAuthUser] = useState(null);
 const [authMessage, setAuthMessage] = useState("");
 const [authLoading, setAuthLoading] = useState(false);
@@ -73,13 +72,12 @@ async function handleAuthSubmit(event) {
   setAuthMessage("Please wait...");
   try {
     const endpoint = authMode === "signup" ? "signup"
-      : authMode === "verify-email" ? "verify-signup"
       : authMode === "forgot-password" ? "forgot-password"
       : authMode === "reset-password" ? "reset-password" : "login";
     const body = authMode === "reset-password"
       ? { token: passwordResetToken, password: authForm.password }
       : authMode === "forgot-password" ? { email: authForm.email }
-      : authMode === "verify-email" ? { email: authForm.email, otp: signupOtp } : authForm;
+      : authForm;
     const response = await fetch(apiUrl(`/api/auth/${endpoint}`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -88,11 +86,6 @@ async function handleAuthSubmit(event) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || data.message || "Request failed");
     if (authMode === "forgot-password") {
-      setAuthMessage(data.message);
-      return;
-    }
-    if (authMode === "signup") {
-      setAuthMode("verify-email");
       setAuthMessage(data.message);
       return;
     }
@@ -894,7 +887,7 @@ socket.onclose = () => {
             placeholder="Email address" required value={authForm.email}
             onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} />
         )}
-        {authMode !== "forgot-password" && authMode !== "verify-email" && (
+        {authMode !== "forgot-password" && (
           <input type="password" name="password"
             autoComplete={authMode === "login" ? "current-password" : "new-password"}
             aria-label="Password"
