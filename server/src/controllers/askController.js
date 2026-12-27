@@ -92,7 +92,7 @@ export async function askMatch(req, res) {
   }
 
   if (mentionedBowler && /wicket|bowling|over|economy|run|figure|how many/i.test(q)) {
-    return res.json({ answer: `${mentionedBowler.name} (${mentionedBowler.team}) has ${mentionedBowler.balls ? `${Math.floor(mentionedBowler.balls / 6)}.${mentionedBowler.balls % 6} overs` : "not bowled yet}, ${mentionedBowler.runs} runs conceded and ${mentionedBowler.wickets} wickets in this demo match.` });
+    return res.json({ answer: `${mentionedBowler.name} (${mentionedBowler.team}) has ${mentionedBowler.balls ? `${Math.floor(mentionedBowler.balls / 6)}.${mentionedBowler.balls % 6} overs` : "not bowled yet"}, ${mentionedBowler.runs} runs conceded and ${mentionedBowler.wickets} wickets in this demo match.` });
   }
 
   if (mentionedBatter && /run|score|batt|out|strike rate|how many/i.test(q)) {
