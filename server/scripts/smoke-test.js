@@ -197,13 +197,17 @@ db.prepare(`
 const signup = await request("/api/auth/signup", {
   method: "POST",
   body: JSON.stringify({
-    username: "CI Fan",
-    email: "ci-fan@example.com",
+    username: "CI Signup Fan",
+    email: "ci-fan-signup@example.com",
     password: fanPassword
   })
 });
-assert.equal(signup.response.status, 400);
-assert.match(signup.data.error, /gmail/i);
+assert.equal(signup.response.status, 201);
+assert.ok(signup.data.token, "Signup should create a session immediately without email verification");
+assert.equal(signup.data.user.email, "ci-fan-signup@example.com");
+const createdSignupUser = db.prepare("SELECT email FROM users WHERE email = ?").get("ci-fan-signup@example.com");
+assert.equal(createdSignupUser?.email, "ci-fan-signup@example.com");
+console.log("PASS signup creates an account and authenticated session immediately without email verification");
 const fanPasswordHash = await bcrypt.hash(fanPassword, 12);
 const fanInsert = db.prepare("INSERT INTO users (username, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'fan', 1)").run("CI Fan", fanEmail, fanPasswordHash);
 const fanToken = jwt.sign({ id: Number(fanInsert.lastInsertRowid), username: "CI Fan", role: "fan" }, process.env.JWT_SECRET, { expiresIn: "7d" });
