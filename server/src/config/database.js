@@ -33,7 +33,8 @@ db.exec(`
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 `);
-// Email verification is intentionally not required for account creation.\nconst userColumns = db.prepare("PRAGMA table_info(users)").all();
+// Email verification is intentionally not required for account creation.
+const userColumns = db.prepare("PRAGMA table_info(users)").all();
 if (!userColumns.some((column) => column.name === "email_verified")) {
   db.exec("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1");
 }
