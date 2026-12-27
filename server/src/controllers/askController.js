@@ -51,7 +51,7 @@ export async function askMatch(req, res) {
   };
 
   const q = question.trim();
-  if (/top scorer|most runs by (a )?player|leading batter|highest individual score|\\b(player|batter|batsman|bowler|wicket taker)\\b|how many runs did .+ score|score of .+/i.test(q)) {
+  if (/top scorer|most runs by (a )?player|leading batter|highest individual score|\b(player|batter|batsman|bowler|wicket taker)\b|how many runs did .+ score|score of .+/i.test(q)) {
     return res.json({ answer: "Player-level batting figures are not stored yet, so I can't identify the top scorer without guessing." });
   }
 
