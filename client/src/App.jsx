@@ -457,7 +457,10 @@ useEffect(() => {
        }
        const ticketData = await ticketResponse.json();
        ticket = ticketData.ticket;
+       if (!ticket) throw new Error("The server did not issue a live connection ticket.");
      }
+
+     if (cancelled) return;
 
 const socketUrl =
   `${protocol}//${window.location.host}/ws?matchId=${currentMatch.id}&since=${lastSeq}` +
