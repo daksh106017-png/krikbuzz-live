@@ -89,3 +89,14 @@ After the service is created, add these environment variables in its Environment
 Set the Vercel project's environment variable `VITE_API_BASE_URL` to the Render service URL (for example, `https://your-service.onrender.com`), then redeploy the frontend. The frontend derives its WebSocket URL from this API URL automatically. For a custom WebSocket endpoint, optionally set `VITE_WS_URL`.
 
 Do not paste secrets into GitHub issues, commits, frontend variables, or chat messages.
+
+
+## Password reset email setup
+
+The forgot-password flow sends one-time reset links through Resend. Configure these environment variables on the Render backend service (never in Vercel or frontend variables):
+
+- `RESEND_API_KEY`: your private Resend API key.
+- `EMAIL_FROM`: a sender address on a domain verified in Resend (for example, `Krikbuzz Live <accounts@your-verified-domain.com>`).
+- `FRONTEND_URL`: `https://krikbuzz-live-daksh106017-8672.vercel.app`.
+
+Reset tokens are stored only as SHA-256 hashes, expire after 30 minutes, and can be used once. Until Resend is configured, the forgot-password form will clearly report that email delivery is unavailable.

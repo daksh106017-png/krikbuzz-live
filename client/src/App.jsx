@@ -10,8 +10,11 @@ function App() {
   const [connection, setConnection] = useState("Connecting...");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-const [authMode, setAuthMode] = useState("login");
-const [showAuth, setShowAuth] = useState(false);
+const initialResetToken = new URLSearchParams(window.location.search).get("resetToken") || "";
+const [authMode, setAuthMode] = useState(initialResetToken ? "reset-password" : "login");
+const [showAuth, setShowAuth] = useState(Boolean(initialResetToken));
+const [passwordResetToken, setPasswordResetToken] = useState(initialResetToken);
+const [confirmPassword, setConfirmPassword] = useState("");
 const [authUser, setAuthUser] = useState(null);
 const [authMessage, setAuthMessage] = useState("");
 const [authLoading, setAuthLoading] = useState(false);
@@ -53,44 +56,68 @@ const [leaderboard, setLeaderboard] = useState([]);
 const [aiInsight, setAiInsight] = useState(null);
 const [aiInsightLoading, setAiInsightLoading] = useState(false);
 const [aiInsightError, setAiInsightError] = useState("");
+const [liveMatches, setLiveMatches] = useState([]);
+const [liveMatchesCount, setLiveMatchesCount] = useState(0);
+const [liveMatchesError, setLiveMatchesError] = useState("");
 async function handleAuthSubmit(event) {
   event.preventDefault();
   if (authLoading) return;
+  if (authMode === "reset-password" && authForm.password !== confirmPassword) {
+    setAuthMessage("The passwords do not match.");
+    return;
+  }
   setAuthLoading(true);
   setAuthMessage("Please wait...");
-
   try {
-    const endpoint = authMode === "signup" ? "signup" : "login";
-
+    const endpoint = authMode === "signup" ? "signup"
+      : authMode === "forgot-password" ? "forgot-password"
+      : authMode === "reset-password" ? "reset-password" : "login";
+    const body = authMode === "reset-password"
+      ? { token: passwordResetToken, password: authForm.password }
+      : authMode === "forgot-password" ? { email: authForm.email } : authForm;
     const response = await fetch(apiUrl(`/api/auth/${endpoint}`), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(authForm)
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
     });
-
     const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Authentication failed");
+    if (!response.ok) throw new Error(data.error || data.message || "Request failed");
+    if (authMode === "forgot-password") {
+      setAuthMessage(data.message);
+      return;
     }
-
+    if (authMode === "reset-password") {
+      setAuthMessage(data.message);
+      setPasswordResetToken("");
+      setConfirmPassword("");
+      setAuthForm({ username: "", email: "", password: "" });
+      setAuthMode("login");
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+      return;
+    }
     localStorage.setItem("krikbuzz_token", data.token);
     setAuthUser(data.user);
     setAuthMessage(data.message);
     setShowAuth(false);
-
-    setAuthForm({
-      username: "",
-      email: "",
-      password: ""
-    });
-
+    setAuthForm({ username: "", email: "", password: "" });
+    setConfirmPassword("");
   } catch (error) {
     setAuthMessage(error.message);
   } finally {
     setAuthLoading(false);
+  }
+}
+
+async function loadLiveMatches() {
+  try {
+    const response = await fetch(apiUrl("/api/matches/live"), { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not load live matches");
+    const data = await response.json();
+    setLiveMatches(data.matches || []);
+    setLiveMatchesCount(Number(data.count) || 0);
+    setLiveMatchesError("");
+  } catch (error) {
+    setLiveMatchesError("Live match information is temporarily unavailable.");
   }
 }
 
@@ -352,6 +379,12 @@ useEffect(() => {
   window.addEventListener("keydown", handleAuthKeyDown);
   return () => window.removeEventListener("keydown", handleAuthKeyDown);
 }, [showAuth, authLoading]);
+
+useEffect(() => {
+  loadLiveMatches();
+  const interval = setInterval(loadLiveMatches, 10000);
+  return () => clearInterval(interval);
+}, []);
 
 useEffect(() => {
   loadLeaderboard();
@@ -768,82 +801,69 @@ socket.onclose = () => {
       <div className="auth-kicker">YOUR FRONT-ROW SEAT TO THE GAME</div>
       <div className="auth-heading">
         <h2 id="auth-title">
-          {authMode === "login" ? "Welcome back." : "Join the action."}
+          {authMode === "login" ? "Welcome back."
+            : authMode === "signup" ? "Join the action."
+            : authMode === "forgot-password" ? "Forgot your password?"
+            : "Create a new password."}
         </h2>
         <p>{authMode === "login"
           ? "Sign in to predict, chat and follow every moment."
-          : "Create your free account and be part of the cricket conversation."}</p>
+          : authMode === "signup"
+            ? "Create your free account and be part of the cricket conversation."
+            : authMode === "forgot-password"
+              ? "Enter your registered email and we’ll send you a secure reset link."
+              : "Choose a new password for your Krikbuzz account."}</p>
       </div>
-
       <form onSubmit={handleAuthSubmit}>
-      {authMode === "signup" && (
-        <input
-          type="text"
-          name="username"
-          autoComplete="username"
-          aria-label="Username"
-          placeholder="Username"
-          required
-          minLength={3}
-          value={authForm.username}
-          onChange={(e) =>
-            setAuthForm({ ...authForm, username: e.target.value })
-          }
-        />
+        {authMode === "signup" && (
+          <input type="text" name="username" autoComplete="username" aria-label="Username"
+            placeholder="Username" required minLength={3} value={authForm.username}
+            onChange={(e) => setAuthForm({ ...authForm, username: e.target.value })} />
+        )}
+        {authMode !== "reset-password" && (
+          <input type="email" name="email" autoComplete="email" aria-label="Email address"
+            placeholder="Email address" required value={authForm.email}
+            onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} />
+        )}
+        {authMode !== "forgot-password" && (
+          <input type="password" name="password"
+            autoComplete={authMode === "login" ? "current-password" : "new-password"}
+            aria-label="Password"
+            placeholder={authMode === "reset-password" ? "New password (minimum 8 characters)" : "Password (minimum 8 characters)"}
+            required minLength={8} value={authForm.password}
+            onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} />
+        )}
+        {authMode === "reset-password" && (
+          <input type="password" name="confirmPassword" autoComplete="new-password"
+            aria-label="Confirm new password" placeholder="Confirm new password"
+            required minLength={8} value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)} />
+        )}
+        <button type="submit" className="login" disabled={authLoading}>
+          {authLoading ? "Please wait…"
+            : authMode === "login" ? "Login"
+            : authMode === "signup" ? "Create Account"
+            : authMode === "forgot-password" ? "Send Reset Link" : "Save New Password"}
+        </button>
+      </form>
+      {authMode === "login" && (
+        <>
+          <p className="auth-secondary">Forgot your password? <button type="button" disabled={authLoading}
+            onClick={() => { setAuthMode("forgot-password"); setAuthMessage(""); setAuthForm({ username: "", email: authForm.email, password: "" }); }}>Reset it</button></p>
+          <p>New to Krikbuzz? <button type="button" disabled={authLoading}
+            onClick={() => { setAuthMode("signup"); setAuthMessage(""); }}>Sign Up</button></p>
+        </>
       )}
-
-      <input
-        type="email"
-        name="email"
-        autoComplete="email"
-        aria-label="Email address"
-        placeholder="Email address"
-        required
-        value={authForm.email}
-        onChange={(e) =>
-          setAuthForm({ ...authForm, email: e.target.value })
-        }
-      />
-
-      <input
-        type="password"
-        name="password"
-        autoComplete={authMode === "login" ? "current-password" : "new-password"}
-        aria-label="Password"
-        placeholder="Password (minimum 8 characters)"
-        required
-        minLength={8}
-        value={authForm.password}
-        onChange={(e) =>
-          setAuthForm({ ...authForm, password: e.target.value })
-        }
-      />
-
-      <button type="submit" className="login" disabled={authLoading}>
-        {authLoading ? "Please wait…" : authMode === "login" ? "Login" : "Create Account"}
-      </button>
-    </form>
-
-    <p>
-      {authMode === "login"
-        ? "New to Krikbuzz? "
-        : "Already have an account? "}
-
-      <button
-        type="button"
-        disabled={authLoading}
-        onClick={() => {
-          setAuthMode(authMode === "login" ? "signup" : "login");
-          setAuthMessage("");
-        }}
-      >
-        {authMode === "login" ? "Sign Up" : "Login"}
-      </button>
-    </p>
-
-    {authMessage && <p className="auth-feedback" role="status" aria-live="polite">{authMessage}</p>}
-
-    <p className="auth-terms">By continuing, you agree to use Krikbuzz Live respectfully.</p>
+      {authMode === "signup" && (
+        <p>Already have an account? <button type="button" disabled={authLoading}
+          onClick={() => { setAuthMode("login"); setAuthMessage(""); }}>Login</button></p>
+      )}
+      {(authMode === "forgot-password" || authMode === "reset-password") && (
+        <p><button type="button" disabled={authLoading}
+          onClick={() => { setAuthMode("login"); setAuthMessage(""); setPasswordResetToken(""); setConfirmPassword(""); window.history.replaceState({}, "", window.location.pathname + window.location.hash); }}>Back to Login</button></p>
+      )}
+      {authMessage && <p className="auth-feedback" role="status" aria-live="polite">{authMessage}</p>}
+      <p className="auth-terms">By continuing, you agree to use Krikbuzz Live respectfully.</p>
     </section>
   </div>
 )}
@@ -859,6 +879,28 @@ socket.onclose = () => {
           </div>
           <div className="live-tag">● LIVE CRICKET EXPERIENCE</div>
         </section>
+
+        <section className="live-matches-overview" aria-labelledby="live-matches-title">
+          <div className="live-matches-heading">
+            <div><p className="eyebrow">MATCH CENTRE</p><h2 id="live-matches-title">Current Live Matches</h2></div>
+            <div className="live-match-count">
+              <strong>{liveMatchesCount}</strong>
+              <span>{liveMatchesCount === 1 ? "LIVE MATCH" : "LIVE MATCHES"}</span>
+            </div>
+          </div>
+          {liveMatchesError ? <p className="live-matches-empty">{liveMatchesError}</p>
+            : liveMatches.length ? (
+              <div className="live-match-list">
+                {liveMatches.map((item) => (
+                  <article className="live-match-item" key={item.id}>
+                    <div><span className="live-match-status">● LIVE</span><h3>{item.team1} <span>vs</span> {item.team2}</h3></div>
+                    <time dateTime={item.createdAt}>Match date · {new Date(item.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>
+                  </article>
+                ))}
+              </div>
+            ) : <p className="live-matches-empty">No matches are live right now. Check back soon.</p>}
+        </section>
+
 
         <section className="match-card" id="matches">
           <div className="match-top">

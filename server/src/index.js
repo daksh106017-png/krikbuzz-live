@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { createServer } from "http";
+import db from "./config/database.js";
 import { WebSocketServer } from "ws";
 import { randomInt, randomUUID } from "node:crypto";
 import matchEvents from "./utils/matchEvents.js";
@@ -69,6 +70,16 @@ matchEvents.on("update", (data) => {
 // Health API
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok" });
+});
+
+// Current live match list and count, including each match's date.
+app.get("/api/matches/live", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const matches = db.prepare("SELECT id, team1, team2, status, created_at FROM matches WHERE status = 'live' ORDER BY created_at DESC").all().map((item) => ({
+    id: item.id, team1: item.team1, team2: item.team2, status: item.status,
+    createdAt: `${item.created_at.replace(" ", "T")}Z`
+  }));
+  res.json({ count: matches.length, matches });
 });
 
 // Match API

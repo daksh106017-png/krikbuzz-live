@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import bcrypt from "bcryptjs";
 import WebSocket from "ws";
 import db from "../src/config/database.js";
 
@@ -97,6 +99,13 @@ assert.equal(snapshot.data.match?.id, "demo");
 assert.ok(Array.isArray(snapshot.data.balls));
 console.log("PASS demo match snapshot");
 
+const liveMatches = await request("/api/matches/live");
+assert.equal(liveMatches.response.status, 200);
+assert.ok(Array.isArray(liveMatches.data.matches));
+assert.equal(liveMatches.data.count, liveMatches.data.matches.length);
+assert.ok(liveMatches.data.matches.every((item) => item.status === "live" && Number.isFinite(Date.parse(item.createdAt))));
+console.log("PASS current live match count and match dates");
+
 if (!process.env.OPENAI_API_KEY) {
   const aiInsightsWithoutKey = await request("/api/matches/demo/ai-insights", { method: "POST" });
   assert.equal(aiInsightsWithoutKey.response.status, 503);
@@ -190,6 +199,30 @@ assert.equal(signup.response.status, 201);
 const fanToken = signup.data.token;
 assert.ok(fanToken);
 console.log("PASS fan signup");
+
+const unavailableResetEmail = await request("/api/auth/forgot-password", {
+  method: "POST",
+  body: JSON.stringify({ email: fanEmail })
+});
+assert.equal(unavailableResetEmail.response.status, 503);
+console.log("PASS password reset email reports missing provider configuration safely");
+
+const resetTokenForTest = "a".repeat(64);
+const resetTokenHash = createHash("sha256").update(resetTokenForTest).digest("hex");
+db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+30 minutes'))").run(signup.data.user.id, resetTokenHash);
+const resetPasswordResponse = await request("/api/auth/reset-password", {
+  method: "POST",
+  body: JSON.stringify({ token: resetTokenForTest, password: "ci-new-password-at-least-12" })
+});
+assert.equal(resetPasswordResponse.response.status, 200);
+const updatedFan = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(signup.data.user.id);
+assert.ok(await bcrypt.compare("ci-new-password-at-least-12", updatedFan.password_hash));
+const reusedResetToken = await request("/api/auth/reset-password", {
+  method: "POST",
+  body: JSON.stringify({ token: resetTokenForTest, password: "ci-another-password-at-least-12" })
+});
+assert.equal(reusedResetToken.response.status, 400);
+console.log("PASS password reset, password hashing, and single-use token enforcement");
 
 for (let attempt = 0; attempt < 4; attempt += 1) {
   const rejectedSignup = await request("/api/auth/signup", {
