@@ -427,7 +427,7 @@ if (savedPredictionToken) {
      const token = localStorage.getItem("krikbuzz_token");
 
 const socketUrl =
-  `${protocol}//${window.location.host}/ws?matchId=${initialMatch.id}&since=${lastSeq}` +
+  `${protocol}//${window.location.host}/ws?matchId=${currentMatch.id}&since=${lastSeq}` +
   (token ? `&token=${encodeURIComponent(token)}` : "");
 
 socket = new WebSocket(socketUrl);
