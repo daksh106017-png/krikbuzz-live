@@ -7,7 +7,9 @@ import { mkdirSync } from "fs";
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
 
-const dataDirectory = path.resolve(currentDirectory, "../../data");
+const dataDirectory = process.env.DATABASE_DIR
+  ? path.resolve(process.env.DATABASE_DIR)
+  : path.resolve(currentDirectory, "../../data");
 
 mkdirSync(dataDirectory, { recursive: true });
 
