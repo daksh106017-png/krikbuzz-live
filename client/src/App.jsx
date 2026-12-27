@@ -791,6 +791,49 @@ socket.onclose = () => {
   }, [currentPredictionKey, match?.id, authUser?.id]);
 
   const firstInningsBalls = (match?.balls || []).filter(ball => ball.innings === 1);
+  const currentInningsBalls = (match?.balls || []).filter(
+    (ball) => Number(ball.innings) === Number(match?.innings)
+  );
+  const battingRoster = match?.battingTeam === "India"
+    ? ["Rohit Sharma", "Shubman Gill", "Virat Kohli", "Suryakumar Yadav", "Hardik Pandya", "Ravindra Jadeja", "KL Rahul", "Axar Patel", "Jasprit Bumrah", "Kuldeep Yadav", "Mohammed Siraj"]
+    : ["Travis Head", "David Warner", "Mitchell Marsh", "Steve Smith", "Glenn Maxwell", "Marcus Stoinis", "Alex Carey", "Pat Cummins", "Mitchell Starc", "Adam Zampa", "Josh Hazlewood"];
+  const bowlingRoster = match?.battingTeam === "India"
+    ? ["Pat Cummins", "Mitchell Starc", "Adam Zampa", "Josh Hazlewood", "Glenn Maxwell"]
+    : ["Jasprit Bumrah", "Mohammed Siraj", "Kuldeep Yadav", "Ravindra Jadeja", "Hardik Pandya"];
+  const battingCard = battingRoster.map((name) => ({
+    name, runs: 0, balls: 0, fours: 0, sixes: 0, out: false
+  }));
+  const bowlingCard = bowlingRoster.map((name) => ({
+    name, balls: 0, runs: 0, wickets: 0
+  }));
+  let wicketsBeforeBall = 0;
+  currentInningsBalls.forEach((ball) => {
+    const batter = battingCard[Math.min(wicketsBeforeBall, battingCard.length - 1)];
+    const bowlerIndex = Math.floor(Number(ball.over || 0)) % bowlingCard.length;
+    const bowler = bowlingCard[bowlerIndex];
+    const runs = Number(ball.runs) || 0;
+    batter.runs += runs;
+    if (ball.legal !== false) batter.balls += 1;
+    if (runs === 4) batter.fours += 1;
+    if (runs === 6) batter.sixes += 1;
+    if (ball.wicket) {
+      batter.out = true;
+      bowler.wickets += 1;
+      wicketsBeforeBall += 1;
+    }
+    if (ball.legal !== false) bowler.balls += 1;
+    bowler.runs += runs;
+  });
+  const currentBatters = battingCard.slice(
+    Math.min(wicketsBeforeBall, battingCard.length - 1),
+    Math.min(wicketsBeforeBall, battingCard.length - 1) + 2
+  );
+  const currentBowler = bowlingCard[
+    currentInningsBalls.length
+      ? Math.floor(Number(currentInningsBalls[currentInningsBalls.length - 1].over || 0)) % bowlingCard.length
+      : 0
+  ];
+
   const firstInningsScore = firstInningsBalls.reduce(
     (score, ball) => ({
       runs: score.runs + (Number(ball.runs) || 0),
@@ -1042,6 +1085,50 @@ socket.onclose = () => {
     <strong>{match?.runRate ?? "0.00"}</strong>
   </div>
 </div>
+
+<section className="demo-scorecard" aria-labelledby="demo-scorecard-title">
+  <div className="scorecard-heading">
+    <div>
+      <p className="eyebrow">DEMO PLAYER STATS</p>
+      <h3 id="demo-scorecard-title">Live Scorecard</h3>
+    </div>
+    <span className="scorecard-note">Simulated players &amp; scores</span>
+  </div>
+  <div className="scorecard-table-wrap">
+    <table className="scorecard-table">
+      <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead>
+      <tbody>
+        {battingCard.filter((player) => player.balls > 0 || player.out || currentBatters.some((item) => item.name === player.name)).map((player) => (
+          <tr key={player.name}>
+            <td><strong>{player.name}</strong><small>{player.out ? "Out" : currentBatters.some((item) => item.name === player.name) ? "At crease" : "Not out"}</small></td>
+            <td>{player.runs}</td><td>{player.balls}</td><td>{player.fours}</td><td>{player.sixes}</td>
+            <td>{player.balls ? (player.runs / player.balls * 100).toFixed(1) : "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <div className="scorecard-current">
+    <span>At crease</span>
+    <strong>{currentBatters.map((player) => player.name).join("  ·  ")}</strong>
+    <span>Current bowler</span>
+    <strong>{currentBowler.name} · {Math.floor(currentBowler.balls / 6)}.{currentBowler.balls % 6} overs · {currentBowler.runs} runs · {currentBowler.wickets} wickets</strong>
+  </div>
+  <div className="scorecard-table-wrap">
+    <table className="scorecard-table bowling-table">
+      <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Eco</th></tr></thead>
+      <tbody>
+        {bowlingCard.filter((player) => player.balls > 0 || player.name === currentBowler.name).map((player) => (
+          <tr key={player.name}><td><strong>{player.name}</strong></td>
+            <td>{Math.floor(player.balls / 6)}.{player.balls % 6}</td><td>{player.runs}</td><td>{player.wickets}</td>
+            <td>{player.balls ? (player.runs / (player.balls / 6)).toFixed(2) : "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p className="scorecard-disclaimer">This is a fictional demo lineup. Player figures are calculated from the simulated deliveries and are not real-world match statistics.</p>
+</section>
 
 <div className="match-footer">
  <p>

@@ -1383,3 +1383,99 @@ input,textarea,select,.chat-input-area input,.auth-panel input {
 .chat-login-gate .login { flex: 0 0 auto; min-height: 42px; padding: 0 18px; border: 0; border-radius: 9px; background: #20d78a; color: #00140b; font-weight: 850; }
 @media (max-width: 900px) { .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .feature-grid > .fan-zone-card { grid-column: 1 / -1; } }
 @media (max-width: 560px) { .feature-grid { grid-template-columns: minmax(0, 1fr); } .feature-grid > .fan-zone-card { grid-column: auto; } .feature-grid > .feature-card { min-height: 0; } .chat-login-gate { align-items: stretch; flex-direction: column; } .chat-login-gate .login { width: 100%; min-height: 44px; } }
+
+
+/* Clear separation between the Match Assistant and ball-by-ball feed. */
+#ask-match {
+  margin-bottom: 58px;
+}
+#commentary {
+  margin-top: 58px;
+}
+
+/* Compact, responsive demo player scorecard. */
+.demo-scorecard {
+  margin: 28px 0 30px;
+  padding: clamp(18px, 3vw, 26px);
+  border: 1px solid #293449;
+  border-radius: 16px;
+  background: #080d16;
+  color: #f5f7fb;
+}
+.scorecard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.scorecard-heading h3 {
+  margin: 4px 0 0;
+  font-size: 23px;
+}
+.scorecard-note, .scorecard-disclaimer {
+  color: #9ba8ba;
+  font-size: 12px;
+}
+.scorecard-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.scorecard-table {
+  width: 100%;
+  min-width: 440px;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scorecard-table th {
+  padding: 11px 9px;
+  color: #9ba8ba;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  border-bottom: 1px solid #293449;
+}
+.scorecard-table th:first-child, .scorecard-table td:first-child {
+  text-align: left;
+}
+.scorecard-table td {
+  padding: 12px 9px;
+  border-bottom: 1px solid #1c2736;
+  font-size: 13px;
+}
+.scorecard-table td:first-child strong, .scorecard-table td:first-child small {
+  display: block;
+}
+.scorecard-table td:first-child small {
+  margin-top: 3px;
+  color: #20d78a;
+  font-size: 10px;
+}
+.scorecard-current {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 9px 14px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid #233448;
+  border-radius: 10px;
+  background: #0b1420;
+  font-size: 12px;
+}
+.scorecard-current span {
+  color: #9ba8ba;
+}
+.scorecard-current strong {
+  overflow-wrap: anywhere;
+}
+.scorecard-disclaimer {
+  margin: 14px 0 0;
+  line-height: 1.5;
+}
+@media (max-width: 520px) {
+  #ask-match { margin-bottom: 38px; }
+  #commentary { margin-top: 38px; }
+  .scorecard-current { grid-template-columns: 1fr; gap: 5px; }
+}
