@@ -1497,3 +1497,32 @@ input,textarea,select,.chat-input-area input,.auth-panel input {
 @media (max-width: 520px) {
   .scorecard-current-partnership { align-items: flex-start; flex-direction: column; gap: 5px; }
 }
+
+
+/* Suggested prompts for Ask the Match */
+.ask-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 1rem 0 1.1rem;
+}
+
+.ask-suggestion {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 0.58rem 0.9rem;
+  background: rgba(255, 255, 255, 0.055);
+  color: inherit;
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.ask-suggestion:hover,
+.ask-suggestion:focus-visible {
+  background: rgba(43, 190, 125, 0.15);
+  border-color: rgba(43, 190, 125, 0.7);
+  transform: translateY(-1px);
+  outline: none;
+}

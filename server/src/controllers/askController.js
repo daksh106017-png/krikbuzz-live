@@ -44,6 +44,13 @@ export async function askMatch(req, res) {
     .map((player) => ({ ...player, team: scorecard.bowlingTeam, innings: scorecard.innings })));
   const topScorer = [...allBatters].sort((a, b) => b.runs - a.runs || b.balls - a.balls)[0] || null;
   const topBowler = [...allBowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0] || null;
+  const totalFours = allBatters.reduce((sum, player) => sum + player.fours, 0);
+  const totalSixes = allBatters.reduce((sum, player) => sum + player.sixes, 0);
+  const currentPartnership = currentScorecard?.partnership || { runs: 0, balls: 0 };
+  const currentInningsBalls = balls.filter((ball) => Number(ball.innings) === Number(match.innings));
+  const latestOverNumber = currentInningsBalls.at(-1)?.over;
+  const latestOverBalls = currentInningsBalls.filter((ball) => Number(ball.over) === Number(latestOverNumber));
+  const latestOverRuns = latestOverBalls.reduce((sum, ball) => sum + Number(ball.runs || 0), 0);
 
   const context = {
     match: {
@@ -114,6 +121,34 @@ export async function askMatch(req, res) {
   if (/best bowler|most wickets|leading wicket taker|top wicket taker/i.test(q)) {
     if (!topBowler) return res.json({ answer: "No bowler has delivered a ball in this demo match yet." });
     return res.json({ answer: `${topBowler.name} (${topBowler.team}) leads the demo bowling figures with ${topBowler.wickets} wickets for ${topBowler.runs} runs in innings ${topBowler.innings}.` });
+  }
+
+  if (/current run rate|run rate now|scoring rate/i.test(q)) {
+    return res.json({ answer: `${context.match.battingTeam}'s current run rate is ${context.match.runRate} runs per over.` });
+  }
+
+  if (/partnership|stand between|current stand/i.test(q)) {
+    return res.json({ answer: `The current partnership is ${currentPartnership.runs} runs from ${currentPartnership.balls} legal balls.` });
+  }
+
+  if (/fours and sixes|boundaries|how many fours|how many sixes/i.test(q)) {
+    return res.json({ answer: `The demo match has recorded ${totalFours} fours and ${totalSixes} sixes so far.` });
+  }
+
+  if (/first innings score|first innings total/i.test(q)) {
+    const firstInnings = context.inningsTotals.find((item) => Number(item.innings) === 1);
+    if (!firstInnings) return res.json({ answer: "No first-innings deliveries have been recorded yet." });
+    return res.json({ answer: `The first-innings total is ${firstInnings.runs} runs for ${firstInnings.wickets} wickets in ${Math.floor(firstInnings.legalBalls / 6)}.${firstInnings.legalBalls % 6} overs.` });
+  }
+
+  if (/latest over|last over|runs in (the )?(latest|last) over/i.test(q)) {
+    if (!latestOverBalls.length) return res.json({ answer: "No deliveries have been recorded in the current innings yet." });
+    return res.json({ answer: `The latest recorded over has ${latestOverRuns} runs across ${latestOverBalls.length} deliveries.` });
+  }
+
+  if (/match situation|how is the match|summari[sz]e the match|what is happening/i.test(q)) {
+    const wicketsRemaining = Math.max(0, 10 - Number(context.match.wickets));
+    return res.json({ answer: `${context.match.battingTeam} are ${context.match.runs}/${context.match.wickets} after ${context.match.overs} overs, scoring at ${context.match.runRate} runs per over with ${wicketsRemaining} wickets remaining.` });
   }
 
   if (/current score|score now|how many runs|runs and wickets/i.test(q)) {
