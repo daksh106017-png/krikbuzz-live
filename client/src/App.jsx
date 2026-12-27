@@ -1267,7 +1267,19 @@ socket.onclose = () => {
     </div>
     <span className="live-label">AI · DATA GROUNDED</span>
   </div>
-  <p>Ask about the current score, batting team or highest-scoring recorded over.</p>
+  <p>Ask about the score, players, partnerships, bowling figures and match momentum.</p>
+  <div className="ask-suggestions" aria-label="Suggested match questions">
+    {[
+      "What is the current score?", "Who is the top scorer?", "Who is the best bowler?",
+      "Who is batting right now?", "Who is bowling right now?", "What is the current run rate?",
+      "How is the current partnership going?", "How many fours and sixes have been hit?",
+      "What was the first innings score?", "Which over had the most runs?",
+      "How many runs came in the latest over?", "What is the match situation?"
+    ].map((question) => (
+      <button key={question} type="button" className="ask-suggestion"
+        onClick={() => setAskQuestion(question)}>{question}</button>
+    ))}
+  </div>
   <form className="chat-input-area" onSubmit={submitAskQuestion}>
     <input
       type="text"
