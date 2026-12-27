@@ -1479,3 +1479,21 @@ input,textarea,select,.chat-input-area input,.auth-panel input {
   #commentary { margin-top: 38px; }
   .scorecard-current { grid-template-columns: 1fr; gap: 5px; }
 }
+
+.scorecard-current-partnership {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 18px;
+  padding: 13px 14px;
+  border-left: 3px solid #20d78a;
+  border-radius: 8px;
+  background: #0b1420;
+  font-size: 13px;
+}
+.scorecard-current-partnership span { color: #9ba8ba; }
+.scorecard-current-partnership strong { font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .scorecard-current-partnership { align-items: flex-start; flex-direction: column; gap: 5px; }
+}

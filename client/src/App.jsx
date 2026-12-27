@@ -839,6 +839,14 @@ socket.onclose = () => {
       ? Math.floor(Number(currentInningsBalls[currentInningsBalls.length - 1].over || 0)) % bowlingCard.length
       : 0
   ];
+  const lastWicketIndex = currentInningsBalls.map((ball) => Boolean(ball.wicket)).lastIndexOf(true);
+  const currentPartnershipBalls = currentInningsBalls.slice(lastWicketIndex + 1);
+  const currentPartnershipRuns = currentPartnershipBalls.reduce(
+    (total, ball) => total + (Number(ball.runs) || 0), 0
+  );
+  const currentPartnershipLegalBalls = currentPartnershipBalls.filter(
+    (ball) => ball.legal !== false
+  ).length;
 
   const firstInningsScore = firstInningsBalls.reduce(
     (score, ball) => ({
@@ -1119,6 +1127,10 @@ socket.onclose = () => {
     <strong>{currentBatters.map((player) => player.name).join("  ·  ")}</strong>
     <span>Current bowler</span>
     <strong>{currentBowler.name} · {Math.floor(currentBowler.balls / 6)}.{currentBowler.balls % 6} overs · {currentBowler.runs} runs · {currentBowler.wickets} wickets</strong>
+  </div>
+  <div className="scorecard-current-partnership">
+    <span>Current partnership</span>
+    <strong>{currentPartnershipRuns} runs · {currentPartnershipLegalBalls} balls</strong>
   </div>
   <div className="scorecard-table-wrap">
     <table className="scorecard-table bowling-table">
