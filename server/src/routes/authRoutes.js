@@ -1,5 +1,5 @@
 import express from "express";
-import { signup, login } from "../controllers/authController.js";
+import { signup, login, requestPasswordReset, resetPassword } from "../controllers/authController.js";
 import { authenticateToken } from "../middleware/authMiddleware.js";
 import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
 import { issueWebSocketTicket } from "../utils/wsTickets.js";
@@ -12,6 +12,8 @@ const loginLimiter = createRateLimiter({
   message: "Too many login attempts. Please wait 15 minutes before trying again."
 });
 
+const passwordResetRequestLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5, message: "Too many password reset requests. Please wait 15 minutes." });
+const passwordResetLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: "Too many password reset attempts. Please try again later." });
 const wsTicketLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
@@ -26,6 +28,8 @@ const signupLimiter = createRateLimiter({
 
 router.post("/signup", signupLimiter, signup);
 router.post("/login", loginLimiter, login);
+router.post("/forgot-password", passwordResetRequestLimiter, requestPasswordReset);
+router.post("/reset-password", passwordResetLimiter, resetPassword);
 
 router.post("/ws-ticket", authenticateToken, wsTicketLimiter, (req, res) => {
   const ticket = issueWebSocketTicket(req.user);

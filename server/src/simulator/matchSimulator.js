@@ -270,6 +270,7 @@ function resetMatch() {
     db.prepare(`
       UPDATE matches
       SET status = 'live',
+          created_at = CURRENT_TIMESTAMP,
           innings = 1,
           batting_team = team1,
           runs = 0,
