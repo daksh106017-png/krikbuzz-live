@@ -370,46 +370,24 @@ useEffect(() => {
 
   async function startLiveMatch() {
     try {
-      const response = await fetch("/api/matches", {
-  cache: "no-store"
-});
-      if (!response.ok) throw new Error("Could not load match");
-
-      const matches = await response.json();
-      if (cancelled || !matches.length) return;
-
-      const initialMatch = matches[0];
-
-      // Load the existing ball history separately.
-      const ballsResponse = await fetch(
-        `/api/matches/${initialMatch.id}/balls?since=0`
+      const snapshotResponse = await fetch(
+        "/api/matches/demo/snapshot",
+        { cache: "no-store" }
       );
-
-      if (!ballsResponse.ok) {
-        throw new Error("Could not load ball history");
+      if (!snapshotResponse.ok) {
+        throw new Error("Could not load match snapshot");
       }
 
-      const ballsData = await ballsResponse.json();
-      if (cancelled) return;
+      const snapshot = await snapshotResponse.json();
+      if (cancelled || !snapshot.match) return;
 
-      const history = ballsData.balls || [];
+      const currentMatch = snapshot.match;
+      const history = snapshot.balls || [];
       lastSeq = history.reduce(
         (highest, ball) => Math.max(highest, Number(ball.seq) || 0),
         0
       );
 
-      // Re-read the match after loading history so the initial score and
-      // the WebSocket replay cursor describe the same point in time.
-      const latestMatchResponse = await fetch("/api/matches", {
-        cache: "no-store"
-      });
-      if (!latestMatchResponse.ok) {
-        throw new Error("Could not refresh match status");
-      }
-      const latestMatches = await latestMatchResponse.json();
-      if (cancelled || !latestMatches.length) return;
-
-      const currentMatch = latestMatches[0];
       setMatch({ ...currentMatch, balls: history });
       setCommentary(history.slice(-8).reverse());
       setServerStatus("Connected");
@@ -421,7 +399,7 @@ const savedPredictionToken = localStorage.getItem("krikbuzz_token");
 if (savedPredictionToken) {
   try {
     const predictionResponse = await fetch(
-      `/api/matches/${initialMatch.id}/predictions/me`,
+      `/api/matches/${currentMatch.id}/predictions/me`,
       {
         headers: {
           Authorization: `Bearer ${savedPredictionToken}`
