@@ -164,10 +164,12 @@ db.prepare(`
   WHERE id = 'demo'
 `).run();
 const { generateBall, getMatchData, resumeSimulator, pauseSimulator } = await import("../src/simulator/matchSimulator.js");
+const cycleBeforeInningsChange = getMatchData().cycle;
 resumeSimulator();
 generateBall();
 assert.equal(getMatchData().innings, 2);
 assert.equal(getMatchData().legalBalls, 0);
+assert.equal(getMatchData().cycle, cycleBeforeInningsChange, "Both innings must share one match cycle");
 pauseSimulator();
 console.log("PASS T20 20-over innings limit");
 db.prepare(`
@@ -371,11 +373,13 @@ try {
   sockets.forEach((socket) => socket.close());
 }
 
+const cycleBeforeReset = (await request("/api/matches")) .data[0].cycle;
 const reset = await request("/api/admin/match/reset", {
   method: "POST",
   token: adminToken
 });
 assert.equal(reset.response.status, 200);
+assert.equal(reset.data.match.cycle, cycleBeforeReset + 1);
 const historyAfterReset = await request("/api/matches/demo/balls?since=0");
 assert.ok(historyAfterReset.data.balls.some((ball) => ball.seq === maxFanoutSeq), "Reset must preserve prior delivery history");
 const nextCycleBall = await request("/api/matches/demo/simulate", {
