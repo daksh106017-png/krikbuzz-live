@@ -203,6 +203,13 @@ assert.ok(leaderboard.data.leaderboard.some((entry) => entry.username === "CI Fa
 console.log("PASS leaderboard");
 
 const fanSocket = await openSocket(`/ws?matchId=demo&since=0&token=${encodeURIComponent(fanToken)}`);
+const invalidChatReceived = waitForWebSocketMessage(
+  fanSocket,
+  (message) => message.type === "chat_error" && message.message === "Message must be plain text."
+);
+fanSocket.send(JSON.stringify({ type: "chat_message", content: { unexpected: true } }));
+await invalidChatReceived;
+console.log("PASS chat payload validation");
 const chatReceived = waitForWebSocketMessage(
   fanSocket,
   (message) => message.type === "chat" && message.content === "CI chat integration test"
