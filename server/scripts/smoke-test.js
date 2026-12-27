@@ -213,13 +213,13 @@ console.log("PASS password reset email reports missing provider configuration sa
 
 const resetTokenForTest = "a".repeat(64);
 const resetTokenHash = createHash("sha256").update(resetTokenForTest).digest("hex");
-db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+30 minutes'))").run(signup.data.user.id, resetTokenHash);
+db.prepare("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+30 minutes'))").run(Number(fanInsert.lastInsertRowid), resetTokenHash);
 const resetPasswordResponse = await request("/api/auth/reset-password", {
   method: "POST",
   body: JSON.stringify({ token: resetTokenForTest, password: "ci-new-password-at-least-12" })
 });
 assert.equal(resetPasswordResponse.response.status, 200);
-const updatedFan = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(signup.data.user.id);
+const updatedFan = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(Number(fanInsert.lastInsertRowid));
 assert.ok(await bcrypt.compare("ci-new-password-at-least-12", updatedFan.password_hash));
 const reusedResetToken = await request("/api/auth/reset-password", {
   method: "POST",
