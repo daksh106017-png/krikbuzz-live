@@ -13,6 +13,7 @@ const [authMode, setAuthMode] = useState("login");
 const [showAuth, setShowAuth] = useState(false);
 const [authUser, setAuthUser] = useState(null);
 const [authMessage, setAuthMessage] = useState("");
+const [authLoading, setAuthLoading] = useState(false);
 const [chatMessages, setChatMessages] = useState([]);
 const [chatInput, setChatInput] = useState("");
 const [chatMessage, setChatMessage] = useState("");
@@ -48,6 +49,8 @@ const [predictionLoading, setPredictionLoading] = useState(false);
 const [leaderboard, setLeaderboard] = useState([]);
 async function handleAuthSubmit(event) {
   event.preventDefault();
+  if (authLoading) return;
+  setAuthLoading(true);
   setAuthMessage("Please wait...");
 
   try {
@@ -80,6 +83,8 @@ async function handleAuthSubmit(event) {
 
   } catch (error) {
     setAuthMessage(error.message);
+  } finally {
+    setAuthLoading(false);
   }
 }
 
@@ -313,6 +318,19 @@ async function controlMatch(action) {
     setAdminLoading(false);
   }
 }
+
+useEffect(() => {
+  if (!showAuth) return undefined;
+
+  function handleAuthKeyDown(event) {
+    if (event.key === "Escape" && !authLoading) {
+      setShowAuth(false);
+    }
+  }
+
+  window.addEventListener("keydown", handleAuthKeyDown);
+  return () => window.removeEventListener("keydown", handleAuthKeyDown);
+}, [showAuth, authLoading]);
 
 useEffect(() => {
   loadLeaderboard();
@@ -634,8 +652,8 @@ socket.onclose = () => {
   <div className="auth-backdrop" onMouseDown={(event) => {
     if (event.target === event.currentTarget) setShowAuth(false);
   }}>
-    <section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-      <button className="auth-close" type="button" aria-label="Close authentication" onClick={() => setShowAuth(false)}>×</button>
+    <section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-busy={authLoading}>
+      <button className="auth-close" type="button" aria-label="Close authentication" onClick={() => !authLoading && setShowAuth(false)} disabled={authLoading}>×</button>
       <div className="auth-brand">KRIK<span>BUZZ</span></div>
       <div className="auth-kicker">YOUR FRONT-ROW SEAT TO THE GAME</div>
       <div className="auth-heading">
@@ -691,8 +709,8 @@ socket.onclose = () => {
         }
       />
 
-      <button type="submit" className="login">
-        {authMode === "login" ? "Login" : "Create Account"}
+      <button type="submit" className="login" disabled={authLoading}>
+        {authLoading ? "Please wait…" : authMode === "login" ? "Login" : "Create Account"}
       </button>
     </form>
 
@@ -703,6 +721,7 @@ socket.onclose = () => {
 
       <button
         type="button"
+        disabled={authLoading}
         onClick={() => {
           setAuthMode(authMode === "login" ? "signup" : "login");
           setAuthMessage("");
