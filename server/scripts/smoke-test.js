@@ -263,11 +263,11 @@ const askScore = await request("/api/matches/demo/ask", {
 });
 assert.equal(askScore.response.status, 200);
 assert.match(askScore.data.answer, /0\/0/);
-const askUnsupported = await request("/api/matches/demo/ask", {
+const askTopScorer = await request("/api/matches/demo/ask", {
   method: "POST",
   body: JSON.stringify({ question: "Who is the top scorer?" })
 });
-assert.match(askUnsupported.data.answer, /not stored|can't identify/i);
+assert.match(askTopScorer.data.answer, /leading demo scorer|No batter has faced/i);
 const guestHttpChat = await request("/api/matches/demo/chat", {
   method: "POST",
   body: JSON.stringify({ text: "Guest must not post" })
