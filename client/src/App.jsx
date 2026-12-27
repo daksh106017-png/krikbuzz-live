@@ -494,18 +494,26 @@ if (data.type === "chat_cleared") {
   return;
 }
 if (data.type === "match_control") {
-  setMatch(previous => ({
-    ...(previous || {}),
-    ...data.match,
-    balls: previous?.balls || []
-  }));
+  if (data.action === "new_match") {
+    lastSeq = 0;
+    setMatch({ ...data.match, balls: [] });
+    setCommentary([]);
+    setPredictionSubmittedKey(null);
+  } else {
+    setMatch(previous => ({
+      ...(previous || {}),
+      ...data.match,
+      balls: previous?.balls || []
+    }));
+  }
   return;
 }
 
 if (data.type === "match_reset") {
   lastSeq = 0;
-  setMatch(data.match);
+  setMatch({ ...data.match, balls: [] });
   setCommentary([]);
+  setPredictionSubmittedKey(null);
   return;
 }
   // Incoming chat messages
