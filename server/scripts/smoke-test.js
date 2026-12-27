@@ -8,7 +8,7 @@ const baseUrl = process.env.SMOKE_BASE_URL || "http://127.0.0.1:5000";
 const wsBaseUrl = baseUrl.replace(/^http/, "ws");
 const adminEmail = process.env.ADMIN_EMAIL || "ci-admin@example.com";
 const adminPassword = process.env.ADMIN_PASSWORD || "ci-test-password-at-least-12";
-const fanEmail = "ci-fan@example.com";
+const fanEmail = "ci-fan@gmail.com";
 const fanPassword = "ci-fan-password-at-least-12";
 
 async function request(path, { token, ...options } = {}) {
