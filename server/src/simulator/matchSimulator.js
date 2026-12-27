@@ -145,8 +145,7 @@ function generateBall() {
           batting_team = team2,
           runs = 0,
           wickets = 0,
-          legal_balls = 0,
-          cycle = cycle + 1
+          legal_balls = 0
       WHERE id = ?
     `).run("demo");
 
@@ -286,7 +285,8 @@ function resetMatch() {
           batting_team = team1,
           runs = 0,
           wickets = 0,
-          legal_balls = 0
+          legal_balls = 0,
+          cycle = cycle + 1
       WHERE id = ?
     `).run("demo");
   });
