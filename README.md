@@ -1,120 +1,153 @@
 # Krikbuzz Live
 
-A full-stack demo cricket experience with a React/Vite frontend, Express API, SQLite persistence, WebSocket live updates, fan chat, predictions, leaderboard, and admin controls.
+Krikbuzz Live is a full-stack **simulated cricket match experience**. It includes a React/Vite frontend, an Express API, SQLite storage, WebSocket score updates, fan chat, over-by-over predictions, a leaderboard, an AI match analyst, Ask the Match, and admin match controls.
+
+> **Demo disclaimer:** Match scores, deliveries, lineups, player names, and player statistics are generated for this project. This application is not connected to an official live cricket data provider and must not be presented as a real-world live score service.
+
+## Technology
+
+- Frontend: React 19 and Vite 8
+- Backend: Node.js, Express 5, and WebSocket (ws)
+- Database: SQLite using better-sqlite3
+- AI features: Groq API (optional; configured on the backend)
+- Password-reset email: Resend (optional; configured on the backend)
+- Hosting: Vercel frontend and Render backend
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+ (required by Vite 8)
+- Node.js 20.19+ or 22.12+
 - npm
 
-## Run in GitHub Codespaces
+## Run locally
 
-Open two terminal tabs.
+Open two terminal windows from the repository root.
 
-### 1. Configure the backend
+### 1. Configure and start the backend
 
-```bash
-cd server
-cp .env.example .env
-```
+    cd server
+    cp .env.example .env
 
-Edit `server/.env` and set `JWT_SECRET` to a private random value of at least 32 characters. Set a strong `ADMIN_PASSWORD` (at least 12 characters). To enable AI match analysis, add your OpenAI API key as `OPENAI_API_KEY` in `server/.env` and optionally choose a Responses API model with `OPENAI_MODEL` (defaults to `gpt-6.3-astra`). The AI key is used only by the backend and must never be added to frontend variables or committed. Never commit `.env`. The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters. For a separate frontend/API deployment, set `CORS_ORIGINS` to the exact frontend origin(s), separated by commas; leave it blank when using the same-origin Vite proxy.
+Edit server/.env and set:
 
-Install dependencies and create the first admin account:
+- JWT_SECRET: a private random value of at least 32 characters.
+- CORS_ORIGINS: leave blank for the local Vite proxy, or provide comma-separated frontend origins when using separate origins.
+- GROQ_API_KEY: optional; enables generated AI match analysis, commentary, Ask the Match responses, and AI-assisted chat moderation where supported.
+- GROQ_MODEL: optional; defaults to openai/gpt-oss-20b.
+- RESEND_API_KEY and EMAIL_FROM: optional; required for password-reset email delivery. EMAIL_FROM must use a sender/domain accepted by your Resend account.
+- FRONTEND_URL: frontend URL used to build password-reset links.
 
-```bash
-npm ci
-npm run create:admin
-```
+Keep all secrets in the backend environment. Do not commit .env, put private API keys in Vercel frontend variables, or share them in screenshots.
 
-Start the API and WebSocket server:
+Install dependencies and start the API:
 
-```bash
-npm run dev
-```
+    npm install
+    npm run dev
 
-The backend listens on port 5000.
+The API and WebSocket server listen on port 5000 by default. The backend creates its SQLite database under server/data/ unless DATABASE_DIR is configured.
 
-### 2. Run the frontend
+### 2. Start the frontend
 
-In a second terminal:
+In the second terminal, from the repository root:
 
-```bash
-cd client
-npm ci
-npm run dev -- --host 0.0.0.0
-```
+    cd client
+    npm install
+    npm run dev -- --host 0.0.0.0
 
-Open the forwarded port 5173 in Codespaces. Vite proxies `/api` and `/ws` to port 5000.
+Open the Vite URL shown in the terminal (normally http://localhost:5173). The local Vite configuration proxies API and WebSocket traffic to the backend.
 
-## AI match insights setup
+### Optional: create an admin account
 
-1. Create an API key in the OpenAI platform.
-2. Put it only in `server/.env` as `OPENAI_API_KEY=...`.
-3. Optionally set `OPENAI_MODEL` to a model enabled for your API project.
-4. Restart the backend. In the match centre, use **Generate AI insight** to request an analysis. Insights are generated on demand rather than on every delivery to control API usage.
+Configure ADMIN_USERNAME, ADMIN_EMAIL, and ADMIN_PASSWORD in the backend environment, then run this from the server/ directory:
 
-## Production build check
+    npm run create:admin
 
-From `client/` run:
+Use the resulting admin credentials to access admin-only controls. Keep the admin password private.
 
-```bash
-npm ci
-npm run build
-```
+## AI and email configuration
 
-## Important notes
+### Groq features
 
-- The match is a simulated demo match, not a live external cricket data feed.
-- AI Match Analyst is an on-demand feature. It sends a compact, factual snapshot of the demo match to the OpenAI Responses API, caches the result briefly, and limits requests. Without `OPENAI_API_KEY`, the endpoint returns a clear configuration response and the rest of the app continues to work. API usage may incur charges on your OpenAI account.
-- SQLite data is stored under `server/data/` and is ignored by Git.
-- Admin routes require an account created with `npm run create:admin`.
-- Keep credentials and `.env` files private.
-- Login attempts are limited to 10 per IP per 15 minutes; signup attempts are limited to 5 per IP per 15 minutes. The current limiter is in-memory and intended for a single server instance; use a shared store (for example Redis) before running multiple API replicas.
-- Configure `CORS_ORIGINS` with the deployed frontend origin(s) when the frontend and API are hosted on different domains. Same-origin deployments need no CORS allowlist.
+Set GROQ_API_KEY on the backend to enable the optional Groq-powered features. GROQ_MODEL selects the model and defaults to openai/gpt-oss-20b. AI features may be rate-limited or temporarily unavailable depending on provider limits. The AI Analyst has a match-data fallback for provider rate limits; the match simulator and basic score feed do not depend on AI availability.
 
+### Password reset email
 
-## Deploy the backend on Render
+The forgot-password flow uses Resend. Configure RESEND_API_KEY, EMAIL_FROM, and FRONTEND_URL on the backend. Use a sender address/domain that Resend permits for your account. Without valid email configuration, password-reset email delivery will be unavailable. Signup creates an account immediately and does **not** require email verification.
 
-This repository includes a Render Blueprint in `render.yaml`. The current Blueprint uses Render's **free** web-service plan so the app can be tested without entering payment details. In Render, choose **New → Blueprint**, connect this GitHub repository, and select the deployment branch containing this file.
+## Production deployment
 
-The free service does not include a persistent disk and may spin down after inactivity. Its local SQLite database is ephemeral: user accounts, predictions, and chat history can be lost when the service restarts, spins down, or redeploys. Treat this as a testing deployment, not production storage. Upgrade to a paid service with persistent storage before relying on saved user data.
+### Backend on Render
 
-After the service is created, add these environment variables in its Environment settings:
-- `JWT_SECRET`: a private random value of at least 32 characters.
-- `OPENAI_API_KEY`: your newly generated OpenAI API key. Add it only in Render's secret environment variable field; never commit it or put it in Vercel.
-- `CORS_ORIGINS`: the exact deployed Vercel origin, for example `https://your-project.vercel.app`.
-- `OPENAI_MODEL`: optional; defaults to the model configured in the AI controller.
+The repository includes render.yaml. It defines a Render web service named krikbuzz-live-api using the free plan, with server/ as its root directory and /api/health as its health-check endpoint.
 
-Set the Vercel project's environment variable `VITE_API_BASE_URL` to the Render service URL (for example, `https://your-service.onrender.com`), then redeploy the frontend. The frontend derives its WebSocket URL from this API URL automatically. For a custom WebSocket endpoint, optionally set `VITE_WS_URL`.
+Configure these backend environment variables in Render:
 
-Do not paste secrets into GitHub issues, commits, frontend variables, or chat messages.
+- JWT_SECRET: private random value of at least 32 characters.
+- CORS_ORIGINS: exact frontend origin(s), comma-separated.
+- GROQ_API_KEY: optional Groq API key.
+- GROQ_MODEL: optional model name.
+- RESEND_API_KEY, EMAIL_FROM, and FRONTEND_URL: for password-reset email.
+- ADMIN_USERNAME, ADMIN_EMAIL, and ADMIN_PASSWORD: if creating an admin account.
 
+Do not commit or expose secret values.
 
-## Password reset email setup
+**Important storage limitation:** The current Render Blueprint uses the free web-service plan and does not attach a persistent disk. The SQLite database is stored on the service filesystem, which is ephemeral on this deployment. User accounts, predictions, and chat history may be lost when the service restarts, spins down, or is redeployed. This setup is suitable for a demo, not reliable long-term storage. Persistent storage or a migration to a managed PostgreSQL database is needed before relying on saved user data.
 
-The forgot-password flow sends one-time reset links through Resend. Configure these environment variables on the Render backend service (never in Vercel or frontend variables):
+### Frontend on Vercel
 
-- `RESEND_API_KEY`: your private Resend API key.
-- `EMAIL_FROM`: a sender address on a domain verified in Resend (for example, `Krikbuzz Live <accounts@your-verified-domain.com>`).
-- `FRONTEND_URL`: `https://krikbuzz-live-daksh106017-8672.vercel.app`.
+Set the Vercel project environment variable VITE_API_BASE_URL to the backend's public Render URL (for example, https://your-service.onrender.com), then redeploy the frontend. The frontend derives its WebSocket URL from this API base URL unless VITE_WS_URL is explicitly configured.
 
-Reset tokens are stored only as SHA-256 hashes, expire after 30 minutes, and can be used once. Until Resend is configured, the forgot-password form will clearly report that email delivery is unavailable.
+Set the backend CORS_ORIGINS to the exact deployed frontend origin, for example https://your-project.vercel.app.
 
+## Main API routes
 
-## Match-centre evaluation API
+All routes below are relative to the backend origin.
 
-- `GET /api/health`
-- `POST /api/auth/signup` accepts `{ name, email, password }`. New accounts continue through the existing Gmail OTP verification flow at `POST /api/auth/verify-signup`.
-- `POST /api/auth/login` returns a bearer token and user object.
-- `GET /api/matches`; `GET /api/matches/:id/balls?since=<seq>`
-- WebSocket: `/ws?matchId=demo&since=<seq>`; missed balls are replayed in sequence before live deliveries.
-- `POST /api/matches/:id/predictions`; `GET /api/matches/:id/leaderboard`
-- `POST /api/matches/:id/chat` (authenticated); `POST /api/matches/:id/ask`
-- `POST /api/matches/:id/simulate` (admin role required)
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /api/health | Backend health check |
+| POST | /api/auth/signup | Create a fan account (no signup email verification) |
+| POST | /api/auth/login | Sign in and receive a bearer token |
+| GET | /api/auth/me | Get the authenticated user's profile |
+| POST | /api/auth/forgot-password | Request a password-reset email |
+| POST | /api/auth/reset-password | Set a new password using a reset token |
+| GET | /api/matches | Get the demo match |
+| GET | /api/matches/live | Get live demo match list and count |
+| GET | /api/matches/:id/snapshot | Get match state and recorded deliveries |
+| GET | /api/matches/:id/balls?since=:seq | Get deliveries after a sequence number |
+| POST | /api/matches/:id/predictions | Submit an authenticated user's over prediction |
+| GET | /api/matches/:id/predictions/me | Get the authenticated user's current prediction |
+| GET | /api/matches/:id/leaderboard | Get the match leaderboard |
+| POST | /api/matches/:id/ai-insights | Request an AI Analyst insight |
+| POST | /api/matches/:id/ask | Ask a question about available match data |
+| POST | /api/matches/:id/chat | Send an authenticated Fan Zone message |
+| GET | /api/chat/history | Get recent Fan Zone messages |
+| POST | /api/matches/:id/simulate | Generate a delivery manually (admin only) |
 
-The demo match loops automatically. Each delivery is persisted before broadcast, has a monotonically increasing sequence number, and is emitted every 2.5 seconds. Match-cycle identifiers keep the current scoreboard separate from retained historical deliveries. Predictions accept `0-5`, `6-10`, and `11+`, lock when an over starts, and allow only one choice per fan per over.
+The WebSocket endpoint is /ws?matchId=demo&since=:seq. It streams match updates and replays recorded deliveries after the supplied sequence. Guests can connect to view the match; sending Fan Zone messages requires authentication. Authenticated WebSocket connections use a short-lived ticket from POST /api/auth/ws-ticket.
 
-HTTP and WebSocket chat share the five-messages-per-ten-seconds user limit and AI moderation. Blocked HTTP messages return HTTP 422. Ask the Match answers from stored match facts and refuses unsupported player statistics because batter/bowler identities are not currently captured.
+## Demo behaviour and rules
 
-Set `GROQ_API_KEY` to enable generated commentary and model-assisted moderation/Q&A. The score feed does not wait for the model: deterministic commentary is available immediately and AI commentary updates arrive asynchronously. The current WebSocket hub is single-instance; Redis pub/sub is still required before horizontal multi-instance fan-out.
+- The demo match simulator generates a delivery every **5.5 seconds**.
+- The match automatically transitions between innings and starts a new cycle after completion. Historical deliveries are retained by cycle.
+- Predictions are for the upcoming over and use the score buckets 0-5, 6-10, and 11+. A fan can submit one prediction per over; predictions lock when the over begins.
+- Correct prediction buckets score 10 points; an adjacent bucket scores 3 points; the remaining bucket scores 0 points.
+- Fan Zone messages are limited to five per user per ten seconds and are subject to moderation.
+- Ask the Match answers using recorded demo match data. Player names and figures are simulated, not real player statistics.
+- The WebSocket hub and in-memory rate limits are designed for a single backend instance. Additional infrastructure is required before horizontal scaling.
+
+## Build and lint checks
+
+From client/:
+
+    npm install
+    npm run build
+    npm run lint
+
+The server's current npm test script is a placeholder; automated backend tests have not yet been added.
+
+## Security reminders
+
+- Never commit .env files or API keys.
+- Keep JWT, Groq, and Resend credentials on the backend only.
+- Use strong, unique passwords for fan and admin accounts.
+- Do not use this demo as a source of official cricket scores or real player statistics.
