@@ -42,11 +42,16 @@ export async function askMatch(req, res) {
       over: topOver.over_number + 1,
       runs: topOver.runs
     } : null,
-    playerScorecardsAvailable: false
+    playerScorecardsAvailable: false,
+    inningsTotals: db.prepare(`
+      SELECT innings, SUM(runs) AS runs, SUM(wicket) AS wickets,
+             SUM(legal) AS legalBalls
+      FROM balls WHERE match_id = ? GROUP BY innings ORDER BY innings
+    `).all(req.params.id)
   };
 
   const q = question.trim();
-  if (/top scorer|most runs by (a )?player|leading batter|highest individual score/i.test(q)) {
+  if (/top scorer|most runs by (a )?player|leading batter|highest individual score|\\b(player|batter|batsman|bowler|wicket taker)\\b|how many runs did .+ score|score of .+/i.test(q)) {
     return res.json({ answer: "Player-level batting figures are not stored yet, so I can't identify the top scorer without guessing." });
   }
 
