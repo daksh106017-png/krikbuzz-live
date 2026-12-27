@@ -20,7 +20,14 @@ export async function signup(req, res) {
   try {
     const { username, email, password } = req.body;
 
-    if (!username || !email || !password) {
+    if (
+      typeof username !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !username.trim() ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         error: "Username, email and password are required"
       });
@@ -44,6 +51,12 @@ export async function signup(req, res) {
     if (password.length < 8) {
       return res.status(400).json({
         error: "Password must contain at least 8 characters"
+      });
+    }
+
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(400).json({
+        error: "Password must not exceed 72 UTF-8 bytes"
       });
     }
 
@@ -93,7 +106,12 @@ export async function login(req, res) {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         error: "Email and password are required"
       });
