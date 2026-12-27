@@ -30,6 +30,12 @@ jobs:
         working-directory: client
         run: npm run build
 
+      - name: Validate PWA manifest and service worker
+        working-directory: client
+        run: |
+          node --check public/sw.js
+          node -e 'JSON.parse(require("node:fs").readFileSync("public/manifest.webmanifest", "utf8"))'
+
       - name: Install backend dependencies
         working-directory: server
         run: npm ci
