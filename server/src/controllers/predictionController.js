@@ -8,7 +8,11 @@ export function submitPrediction(req, res) {
 
     const innings = Number(req.body?.innings);
     const over = Number(req.body?.over);
-    const bucket = Number(req.body?.bucket);
+    const bucketInput = req.body?.bucket;
+    const bucketLabels = { "0-5": 0, "6-10": 1, "11+": 2, "0–5": 0, "6–10": 1 };
+    const bucket = typeof bucketInput === "string" && Object.hasOwn(bucketLabels, bucketInput.trim())
+      ? bucketLabels[bucketInput.trim()]
+      : Number(bucketInput);
 
     // Validate prediction values.
     if (
