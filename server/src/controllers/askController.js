@@ -66,7 +66,7 @@ export async function askMatch(req, res) {
       runs: topOver.runs
     } : null,
     playerScorecardsAvailable: true,
-    demoPlayerStatistics: "Fictional demo lineups. Player figures are derived from simulated deliveries and are not real-world match statistics.",
+    demoPlayerStatistics: "Simulated demo lineups using sample player names. Player figures are derived from simulated deliveries and are not real-world match statistics.",
     currentBattingScorecard: currentScorecard?.batting || [],
     currentBowlingScorecard: currentScorecard?.bowling || [],
     currentBatters: currentScorecard?.currentBatters || [],

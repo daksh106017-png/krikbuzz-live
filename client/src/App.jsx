@@ -1147,7 +1147,7 @@ socket.onclose = () => {
       </tbody>
     </table>
   </div>
-  <p className="scorecard-disclaimer">This is a fictional demo lineup. Player figures are calculated from the simulated deliveries and are not real-world match statistics.</p>
+  <p className="scorecard-disclaimer">This is a simulated demo lineup using sample player names. Player figures are calculated from simulated deliveries and are not real-world match statistics.</p>
 </section>
 
 <div className="match-footer">
