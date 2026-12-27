@@ -100,3 +100,21 @@ The forgot-password flow sends one-time reset links through Resend. Configure th
 - `FRONTEND_URL`: `https://krikbuzz-live-daksh106017-8672.vercel.app`.
 
 Reset tokens are stored only as SHA-256 hashes, expire after 30 minutes, and can be used once. Until Resend is configured, the forgot-password form will clearly report that email delivery is unavailable.
+
+
+## Match-centre evaluation API
+
+- `GET /api/health`
+- `POST /api/auth/signup` accepts `{ name, email, password }`. New accounts continue through the existing Gmail OTP verification flow at `POST /api/auth/verify-signup`.
+- `POST /api/auth/login` returns a bearer token and user object.
+- `GET /api/matches`; `GET /api/matches/:id/balls?since=<seq>`
+- WebSocket: `/ws?matchId=demo&since=<seq>`; missed balls are replayed in sequence before live deliveries.
+- `POST /api/matches/:id/predictions`; `GET /api/matches/:id/leaderboard`
+- `POST /api/matches/:id/chat` (authenticated); `POST /api/matches/:id/ask`
+- `POST /api/matches/:id/simulate` (admin role required)
+
+The demo match loops automatically. Each delivery is persisted before broadcast, has a monotonically increasing sequence number, and is emitted every 2.5 seconds. Match-cycle identifiers keep the current scoreboard separate from retained historical deliveries. Predictions accept `0-5`, `6-10`, and `11+`, lock when an over starts, and allow only one choice per fan per over.
+
+HTTP and WebSocket chat share the five-messages-per-ten-seconds user limit and AI moderation. Blocked HTTP messages return HTTP 422. Ask the Match answers from stored match facts and refuses unsupported player statistics because batter/bowler identities are not currently captured.
+
+Set `GROQ_API_KEY` to enable generated commentary and model-assisted moderation/Q&A. The score feed does not wait for the model: deterministic commentary is available immediately and AI commentary updates arrive asynchronously. The current WebSocket hub is single-instance; Redis pub/sub is still required before horizontal multi-instance fan-out.
