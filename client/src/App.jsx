@@ -48,6 +48,9 @@ const [predictionSubmittedKey, setPredictionSubmittedKey] = useState(null);
 const [predictionMessage, setPredictionMessage] = useState("");
 const [predictionLoading, setPredictionLoading] = useState(false);
 const [leaderboard, setLeaderboard] = useState([]);
+const [aiInsight, setAiInsight] = useState(null);
+const [aiInsightLoading, setAiInsightLoading] = useState(false);
+const [aiInsightError, setAiInsightError] = useState("");
 async function handleAuthSubmit(event) {
   event.preventDefault();
   if (authLoading) return;
@@ -242,6 +245,26 @@ async function loadLeaderboard() {
 
   } catch (error) {
     console.error("Leaderboard error:", error);
+  }
+}
+
+async function loadAiInsight() {
+  if (aiInsightLoading) return;
+  setAiInsightLoading(true);
+  setAiInsightError("");
+
+  try {
+    const response = await fetch("/api/matches/demo/ai-insights", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "AI match analysis is unavailable.");
+    setAiInsight(data);
+  } catch (error) {
+    setAiInsightError(error.message || "Could not generate an AI insight.");
+  } finally {
+    setAiInsightLoading(false);
   }
 }
 
@@ -943,6 +966,34 @@ socket.onclose = () => {
             </article>
           </div>
           <p className="pulse-note">These are live statistical signals from the demo match, not predictions or external AI-generated commentary.</p>
+        </section>
+
+        <section className="ai-analyst" aria-labelledby="ai-analyst-title">
+          <div className="ai-analyst-header">
+            <div>
+              <p className="eyebrow">OPENAI-POWERED ANALYSIS</p>
+              <h2 id="ai-analyst-title">AI Match Analyst</h2>
+              <p>Get a concise reading of the match situation, recent momentum and what to watch next.</p>
+            </div>
+            <button type="button" className="ai-generate-button" onClick={loadAiInsight} disabled={aiInsightLoading || !match}>
+              {aiInsightLoading ? "Analysing..." : aiInsight ? "Refresh AI insight" : "Generate AI insight"}
+            </button>
+          </div>
+          {aiInsightLoading && <p className="ai-status">The analyst is reviewing the latest score and ball-by-ball data...</p>}
+          {aiInsightError && <p className="ai-error" role="alert">{aiInsightError}</p>}
+          {aiInsight && (
+            <div className="ai-insight-result" aria-live="polite">
+              <p>{aiInsight.insight}</p>
+              <small>Generated for {aiInsight.snapshot?.battingTeam || "the batting side"} · {aiInsight.snapshot?.score || "score unavailable"} · {aiInsight.snapshot?.overs || "overs unavailable"} overs</small>
+            </div>
+          )}
+          {aiInsight && aiInsight.snapshot?.lastBallSeq !== (match?.balls?.length ? match.balls[match.balls.length - 1].seq : 0) && (
+            <p className="ai-status">New deliveries have arrived since this analysis. Refresh to analyse the latest score.</p>
+          )}
+          {aiInsight && aiInsight.snapshot?.lastBallSeq !== (match?.balls?.length ? match.balls[match.balls.length - 1].seq : 0) && (
+            <p className="ai-status">New deliveries have arrived since this analysis. Refresh to analyse the latest score.</p>
+          )}
+          <p className="ai-disclaimer">AI analysis is based only on the simulated match data available to Krikbuzz Live. It is not a live sports feed or a guaranteed prediction.</p>
         </section>
 
 <section className="recent-over">

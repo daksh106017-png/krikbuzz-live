@@ -18,7 +18,7 @@ cd server
 cp .env.example .env
 ```
 
-Edit `server/.env` and set `JWT_SECRET` to a private random value of at least 32 characters. Set a strong `ADMIN_PASSWORD` (at least 12 characters). Never commit `.env`. The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters. For a separate frontend/API deployment, set `CORS_ORIGINS` to the exact frontend origin(s), separated by commas; leave it blank when using the same-origin Vite proxy.
+Edit `server/.env` and set `JWT_SECRET` to a private random value of at least 32 characters. Set a strong `ADMIN_PASSWORD` (at least 12 characters). To enable AI match analysis, add your OpenAI API key as `OPENAI_API_KEY` in `server/.env` and optionally choose a Responses API model with `OPENAI_MODEL` (defaults to `gpt-6.3-astra`). The AI key is used only by the backend and must never be added to frontend variables or committed. Never commit `.env`. The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters. For a separate frontend/API deployment, set `CORS_ORIGINS` to the exact frontend origin(s), separated by commas; leave it blank when using the same-origin Vite proxy.
 
 Install dependencies and create the first admin account:
 
@@ -47,6 +47,13 @@ npm run dev -- --host 0.0.0.0
 
 Open the forwarded port 5173 in Codespaces. Vite proxies `/api` and `/ws` to port 5000.
 
+## AI match insights setup
+
+1. Create an API key in the OpenAI platform.
+2. Put it only in `server/.env` as `OPENAI_API_KEY=...`.
+3. Optionally set `OPENAI_MODEL` to a model enabled for your API project.
+4. Restart the backend. In the match centre, use **Generate AI insight** to request an analysis. Insights are generated on demand rather than on every delivery to control API usage.
+
 ## Production build check
 
 From `client/` run:
@@ -59,6 +66,7 @@ npm run build
 ## Important notes
 
 - The match is a simulated demo match, not a live external cricket data feed.
+- AI Match Analyst is an on-demand feature. It sends a compact, factual snapshot of the demo match to the OpenAI Responses API, caches the result briefly, and limits requests. Without `OPENAI_API_KEY`, the endpoint returns a clear configuration response and the rest of the app continues to work. API usage may incur charges on your OpenAI account.
 - SQLite data is stored under `server/data/` and is ignored by Git.
 - Admin routes require an account created with `npm run create:admin`.
 - Keep credentials and `.env` files private.

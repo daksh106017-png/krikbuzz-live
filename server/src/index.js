@@ -9,6 +9,7 @@ import matchEvents from "./utils/matchEvents.js";
 import authRoutes from "./routes/authRoutes.js";
 import predictionRoutes from "./routes/predictionRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import aiInsightRoutes from "./routes/aiInsightRoutes.js";
 import {
   getMatchData,
   getBallsSince,
@@ -42,6 +43,7 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", predictionRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/matches", aiInsightRoutes);
 // HTTP server
 const server = createServer(app);
 

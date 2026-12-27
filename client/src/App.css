@@ -1178,3 +1178,21 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .pulse-updated { padding: 0 0 16px; }
   .pulse-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* AI Match Analyst */
+.ai-analyst { margin: 0 0 62px; padding: clamp(22px, 3vw, 32px); border: 1px solid rgba(91, 141, 190, .28); border-radius: 18px; background: radial-gradient(ellipse at 100% 0%, rgba(52, 112, 170, .16), transparent 48%), linear-gradient(145deg, #14243a, #0d1929); box-shadow: 0 16px 42px rgba(0,0,0,.14); }
+.ai-analyst-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.ai-analyst-header h2 { margin: 0 0 8px; color: #f4f8ff; font-size: clamp(24px, 3vw, 32px); letter-spacing: -1px; }
+.ai-analyst-header p:not(.eyebrow) { max-width: 620px; margin: 0; color: #9bacc1; font-size: 14px; line-height: 1.6; }
+.ai-generate-button { flex: 0 0 auto; min-height: 46px; padding: 0 20px; border: 1px solid rgba(91, 164, 224, .42); border-radius: 11px; background: linear-gradient(135deg, #2476b8, #18558d); color: #fff; font-weight: 750; transition: transform .2s ease, filter .2s ease; }
+.ai-generate-button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+.ai-generate-button:disabled { cursor: wait; opacity: .65; }
+.ai-status, .ai-error { margin-top: 20px; padding: 13px 15px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+.ai-status { background: rgba(49, 126, 184, .12); color: #b8d9f5; }
+.ai-error { background: rgba(190, 65, 77, .12); color: #ffadb4; }
+.ai-insight-result { margin-top: 22px; padding: 22px; border: 1px solid rgba(102, 153, 199, .25); border-radius: 13px; background: rgba(5, 13, 24, .52); }
+.ai-insight-result p { margin: 0; color: #edf4fc; font-size: 15px; line-height: 1.8; white-space: pre-wrap; }
+.ai-insight-result small { display: block; margin-top: 16px; color: #8ea3ba; font-size: 11px; }
+.ai-disclaimer { margin: 16px 0 0; color: #7f91a7; font-size: 11px; line-height: 1.55; }
+@media (max-width: 680px) { .ai-analyst-header { align-items: stretch; flex-direction: column; } .ai-generate-button { width: 100%; } .ai-insight-result { padding: 17px; } }
