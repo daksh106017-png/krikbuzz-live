@@ -39,7 +39,10 @@ const wss = new WebSocketServer({ noServer: true });
 matchEvents.on("update", (data) => {
   wss.clients.forEach((client) => {
     if (client.readyState === 1) {
-      if (data.type === "match_reset") {
+      if (
+        data.type === "match_reset" ||
+        (data.type === "match_control" && data.action === "new_match")
+      ) {
         client.lastSeq = 0;
       }
 
