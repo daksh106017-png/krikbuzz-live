@@ -78,11 +78,11 @@ db.exec(`
 );
 CREATE TABLE IF NOT EXISTS chat_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL,
+  user_id INTEGER,
   username TEXT NOT NULL,
   content TEXT NOT NULL,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY(user_id) REFERENCES users(id)
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 `);
 db.prepare(`
@@ -126,6 +126,31 @@ if (
     `).run("demo");
   })();
   console.warn("Repaired invalid demo-match state; starting a fresh T20 match.");
+}
+
+// Upgrade existing databases so chat messages can belong to guests.
+const chatUserIdColumn = db.prepare("PRAGMA table_info(chat_messages)")
+  .all()
+  .find((column) => column.name === "user_id");
+
+if (chatUserIdColumn?.notnull) {
+  db.transaction(() => {
+    db.exec(`
+      ALTER TABLE chat_messages RENAME TO chat_messages_legacy;
+      CREATE TABLE chat_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        username TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL
+      );
+      INSERT INTO chat_messages (id, user_id, username, content, created_at)
+      SELECT id, user_id, username, content, created_at
+      FROM chat_messages_legacy;
+      DROP TABLE chat_messages_legacy;
+    `);
+  })();
 }
 
 console.log("Krikbuzz database connected!");

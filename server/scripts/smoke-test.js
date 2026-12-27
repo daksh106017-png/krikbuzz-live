@@ -282,6 +282,19 @@ const chatHistory = await request("/api/chat/history");
 assert.ok(chatHistory.data.messages.some((message) => message.id === chatMessage.id));
 console.log("PASS persisted chat history");
 
+const guestSocket = await openSocket("/ws?matchId=demo&since=0");
+const guestConnected = await waitForWebSocketMessage(guestSocket, (message) => message.type === "connected");
+assert.equal(guestConnected.authenticated, false);
+assert.match(guestConnected.username, /^Guest-\\d{4}$/);
+const guestChatReceived = waitForWebSocketMessage(guestSocket, (message) => message.type === "chat" && message.content === "CI guest chat integration test");
+guestSocket.send(JSON.stringify({ type: "chat_message", content: "CI guest chat integration test" }));
+const guestChatMessage = await guestChatReceived;
+guestSocket.close();
+const guestChatRow = db.prepare("SELECT user_id, username FROM chat_messages WHERE id = ?").get(guestChatMessage.id);
+assert.equal(guestChatRow.user_id, null);
+assert.equal(guestChatRow.username, guestConnected.username);
+console.log("PASS unauthenticated guest WebSocket chat and nullable guest persistence");
+
 const deleted = await request(`/api/admin/chat/${chatMessage.id}`, {
   method: "DELETE",
   token: adminToken
