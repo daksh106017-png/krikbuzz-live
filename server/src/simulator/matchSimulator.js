@@ -277,7 +277,8 @@ function resetMatch() {
           batting_team = team1,
           runs = 0,
           wickets = 0,
-          legal_balls = 0
+          legal_balls = 0,
+          cycle = cycle + 1
       WHERE id = ?
     `).run("demo");
   });
