@@ -2,6 +2,7 @@ import express from "express";
 import { signup, login } from "../controllers/authController.js";
 import { authenticateToken } from "../middleware/authMiddleware.js";
 import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
+import { issueWebSocketTicket } from "../utils/wsTickets.js";
 
 const router = express.Router();
 
@@ -19,6 +20,12 @@ const signupLimiter = createRateLimiter({
 
 router.post("/signup", signupLimiter, signup);
 router.post("/login", loginLimiter, login);
+
+router.post("/ws-ticket", authenticateToken, (req, res) => {
+  const ticket = issueWebSocketTicket(req.user);
+  res.set("Cache-Control", "no-store");
+  res.status(201).json({ ticket, expiresIn: 30 });
+});
 
 router.get("/me", authenticateToken, (req, res) => {
   res.json({
