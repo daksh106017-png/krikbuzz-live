@@ -225,7 +225,10 @@ const stringPrediction = await request("/api/matches/demo/predictions", {
   body: JSON.stringify({ innings: "1", over: "1", bucket: "2" })
 });
 assert.equal(stringPrediction.response.status, 201);
-assert.equal(Number(stringPrediction.data.prediction), 2);
+const savedChoiceAfterFirstSubmit = await request("/api/matches/demo/predictions/me", { token: fanToken });
+assert.equal(savedChoiceAfterFirstSubmit.response.status, 200);
+assert.equal(Number(savedChoiceAfterFirstSubmit.data.prediction), 2);
+assert.equal(Number(savedChoiceAfterFirstSubmit.data.over), 1);
 
 const updatedPrediction = await request("/api/matches/demo/predictions", {
   method: "POST",
@@ -233,7 +236,9 @@ const updatedPrediction = await request("/api/matches/demo/predictions", {
   body: JSON.stringify({ innings: 1, over: 1, bucket: 1 })
 });
 assert.equal(updatedPrediction.response.status, 201);
-assert.equal(Number(updatedPrediction.data.prediction), 1);
+const savedChoiceAfterUpdate = await request("/api/matches/demo/predictions/me", { token: fanToken });
+assert.equal(savedChoiceAfterUpdate.response.status, 200);
+assert.equal(Number(savedChoiceAfterUpdate.data.prediction), 1);
 console.log("PASS prediction submission and updating an existing upcoming-over choice");
 
 const leaderboard = await request("/api/matches/demo/leaderboard");
