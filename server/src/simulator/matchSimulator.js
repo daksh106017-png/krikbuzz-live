@@ -121,33 +121,7 @@ function generateBall() {
 
   if (!match || simulatorPaused) return null;
 
-  if (match.status === "completed") {
-    const startNewMatch = db.transaction(() => {
-      db.prepare("DELETE FROM balls WHERE match_id = ?").run("demo");
-      db.prepare("DELETE FROM predictions WHERE match_id = ?").run("demo");
-      db.prepare(`
-        UPDATE matches
-        SET status = 'live',
-            innings = 1,
-            batting_team = team1,
-            runs = 0,
-            wickets = 0,
-            legal_balls = 0
-        WHERE id = ?
-      `).run("demo");
-    });
-
-    startNewMatch();
-
-    console.log("New demo match started! India is batting.");
-    match = getMatchData();
-    matchEvents.emit("update", {
-      type: "match_control",
-      action: "new_match",
-      match
-    });
-  }
-
+  // Keep the result visible until an administrator resets the demo match.
   if (match.status !== "live") return null;
 
   if ((match.wickets >= 10 || match.legalBalls >= 120) && match.innings === 1) {
@@ -241,6 +215,29 @@ function generateBall() {
   });
 
   saveBall();
+
+  // End a chase immediately when the target is crossed, or when the innings ends.
+  const updatedMatch = getMatchData();
+  if (updatedMatch.innings === 2) {
+    const firstInnings = db.prepare(`
+      SELECT COALESCE(SUM(runs), 0) AS totalRuns
+      FROM balls WHERE match_id = ? AND innings = 1
+    `).get("demo");
+    const target = firstInnings.totalRuns + 1;
+    const chaseComplete = updatedMatch.runs >= target;
+    const inningsComplete = updatedMatch.wickets >= 10 || updatedMatch.legalBalls >= 120;
+
+    if (chaseComplete || inningsComplete) {
+      db.prepare("UPDATE matches SET status = 'completed' WHERE id = ?").run("demo");
+      const resultMatch = getMatchData();
+      console.log(chaseComplete ? "Chase completed. Match won!" : "Second innings completed.");
+      matchEvents.emit("update", {
+        type: "match_control",
+        action: "completed",
+        match: resultMatch
+      });
+    }
+  }
 
   return ball;
 }

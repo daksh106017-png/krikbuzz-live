@@ -851,8 +851,8 @@ socket.onclose = () => {
       <main className="container" id="home">
         <section className="welcome">
           <div>
-            <p className="eyebrow">THE GAME NEVER STOPS</p>
-            <h1>Every ball.<br /><span>Every moment.</span></h1>
+            <p className="eyebrow">LIVE CRICKET. ZERO MISSED MOMENTS.</p>
+            <h1>Feel the game.<br /><span>Ball by ball.</span></h1>
             <p className="subtitle">
               Your home for live cricket scores, commentary and fan action.
             </p>
@@ -866,7 +866,25 @@ socket.onclose = () => {
             <span className="live-label">● LIVE</span>
           </div>
 
-          <p className="match-title">International T20 · Demo Match</p>
+          <p className="match-title live-moment-title" aria-live="polite">
+            {match?.status === "completed"
+              ? (match.innings === 2 && match.runs >= firstInningsScore.runs + 1
+                  ? `${match.team2} WIN! Chase completed.`
+                  : match.runs === firstInningsScore.runs
+                    ? "MATCH TIED! What a contest."
+                    : `${match.team1} WIN! The target was defended.`)
+              : (match?.innings === 2 && match.runs >= firstInningsScore.runs + 1
+                  ? `${match.team2} WIN! Target chased down.`
+                  : match?.balls?.length
+                    ? (match.balls[match.balls.length - 1].wicket
+                        ? `WICKET! ${match.battingTeam} lose a wicket.`
+                        : match.balls[match.balls.length - 1].runs === 6
+                          ? `SIX! ${match.battingTeam} clear the boundary.`
+                          : match.balls[match.balls.length - 1].runs === 4
+                            ? `FOUR! ${match.battingTeam} find the rope.`
+                            : `${match.battingTeam} keep the scoreboard moving.`)
+                    : "THE MATCH IS LIVE · EVERY BALL COUNTS")}
+          </p>
 
           
 <div className="teams">
