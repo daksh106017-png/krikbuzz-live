@@ -353,6 +353,20 @@ useEffect(() => {
   let socket;
   let cancelled = false;
   let lastSeq = 0;
+  let reconnectTimer = null;
+  let reconnectDelay = 1000;
+
+  function scheduleReconnect() {
+    if (cancelled || reconnectTimer) return;
+
+    setConnection("Reconnecting...");
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      startLiveMatch();
+    }, reconnectDelay);
+
+    reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+  }
 
   async function startLiveMatch() {
     try {
@@ -442,7 +456,11 @@ socket = new WebSocket(socketUrl);
 socketRef.current = socket;
 
       socket.onopen = () => {
-        if (!cancelled) setConnection("Connected");
+        if (!cancelled) {
+          reconnectDelay = 1000;
+          setConnection("Connected");
+          setServerStatus("Connected");
+        }
       };
 
       
@@ -553,14 +571,21 @@ socket.onerror = () => {
 };
 
 socket.onclose = () => {
-  if (!cancelled) setConnection("Disconnected");
+  if (!cancelled) {
+    setConnection("Disconnected");
+    scheduleReconnect();
+  }
 };
 
 
 
     } catch (error) {
       console.error("Live match error:", error);
-      if (!cancelled) setServerStatus("Offline");
+      if (!cancelled) {
+        setServerStatus("Offline");
+        setConnection("Disconnected");
+        scheduleReconnect();
+      }
     }
   }
 
@@ -568,6 +593,7 @@ socket.onclose = () => {
 
     return () => {
     cancelled = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
 
     if (socketRef.current === socket) {
       socketRef.current = null;
