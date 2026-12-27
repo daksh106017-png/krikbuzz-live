@@ -602,6 +602,31 @@ socket.onclose = () => {
     : null;
   const hasSubmittedCurrentPrediction = predictionSubmittedKey === currentPredictionKey;
 
+  const currentInningsBalls = (match?.balls || []).filter(
+    (ball) => Number(ball.innings) === Number(match?.innings)
+  );
+  const recentInningsBalls = currentInningsBalls.slice(-6);
+  const recentRuns = recentInningsBalls.reduce(
+    (total, ball) => total + (Number(ball.runs) || 0), 0
+  );
+  const recentWickets = recentInningsBalls.filter((ball) => ball.wicket).length;
+  const recentBoundaries = recentInningsBalls.filter(
+    (ball) => Number(ball.runs) === 4 || Number(ball.runs) === 6
+  ).length;
+  const scoringPulse = recentInningsBalls.length === 0
+    ? "Waiting for deliveries"
+    : recentRuns >= 9
+      ? "Scoring momentum is building"
+      : recentRuns <= 3
+        ? "A quiet scoring phase"
+        : "A steady scoring phase";
+  const wicketPulse = recentWickets > 0
+    ? `${recentWickets} wicket${recentWickets > 1 ? "s" : ""} in the last ${recentInningsBalls.length} deliveries`
+    : "No recent wicket";
+  const boundaryPulse = recentBoundaries > 0
+    ? `${recentBoundaries} boundary${recentBoundaries > 1 ? "ies" : ""} in the last ${recentInningsBalls.length} deliveries`
+    : "No boundary in the latest deliveries";
+
   useEffect(() => {
     let cancelled = false;
     const token = localStorage.getItem("krikbuzz_token");
@@ -884,6 +909,40 @@ socket.onclose = () => {
           <p className="server-status">
             Backend: <span>{serverStatus}</span>
           </p>
+
+        </section>
+
+        <section className="match-pulse" aria-labelledby="match-pulse-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">READ THE GAME</p>
+              <h2 id="match-pulse-title">Live Match Pulse</h2>
+            </div>
+            <span className="pulse-updated">Updates with every ball</span>
+          </div>
+          <div className="pulse-grid">
+            <article className="pulse-card pulse-main">
+              <span className="pulse-label">SCORING MOMENTUM</span>
+              <strong>{scoringPulse}</strong>
+              <p>{recentRuns} runs from the latest {recentInningsBalls.length} deliveries.</p>
+            </article>
+            <article className="pulse-card">
+              <span className="pulse-label">CURRENT RUN RATE</span>
+              <strong>{match?.runRate ?? "—"}</strong>
+              <p>Runs per over in this innings.</p>
+            </article>
+            <article className="pulse-card">
+              <span className="pulse-label">WICKET WATCH</span>
+              <strong>{wicketPulse}</strong>
+              <p>{match ? `${match.wickets} wickets down in innings ${match.innings}.` : "Waiting for match data."}</p>
+            </article>
+            <article className="pulse-card">
+              <span className="pulse-label">BOUNDARY COUNT</span>
+              <strong>{boundaryPulse}</strong>
+              <p>Based on the latest deliveries received.</p>
+            </article>
+          </div>
+          <p className="pulse-note">These are live statistical signals from the demo match, not predictions or external AI-generated commentary.</p>
         </section>
 
 <section className="recent-over">
