@@ -97,6 +97,13 @@ assert.equal(snapshot.data.match?.id, "demo");
 assert.ok(Array.isArray(snapshot.data.balls));
 console.log("PASS demo match snapshot");
 
+const aiInsightsWithoutKey = await request("/api/matches/demo/ai-insights", { method: "POST" });
+if (!process.env.OPENAI_API_KEY) {
+  assert.equal(aiInsightsWithoutKey.response.status, 503);
+  assert.equal(aiInsightsWithoutKey.data.code, "AI_NOT_CONFIGURED");
+  console.log("PASS AI insights report missing server-side API key safely");
+}
+
 const adminLogin = await request("/api/auth/login", {
   method: "POST",
   body: JSON.stringify({ email: adminEmail, password: adminPassword })
