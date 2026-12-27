@@ -323,21 +323,22 @@ const resumed = await request("/api/admin/match/resume", {
 assert.equal(resumed.response.status, 200);
 console.log("PASS admin resume");
 
-const simulated = await request("/api/matches/demo/simulate", {
-  method: "POST",
-  token: adminToken
-});
-assert.equal(simulated.response.status, 201);
 const historyBeforeFanout = await request("/api/matches/demo/balls?since=0");
 const lastKnownSeq = historyBeforeFanout.data.balls.at(-1)?.seq || 0;
 const sockets = await Promise.all(
   Array.from({ length: 50 }, () => openSocket(`/ws?matchId=demo&since=${lastKnownSeq}`))
 );
 try {
-  const startedAt = Date.now();
-  const deliveries = await Promise.all(sockets.map((socket) =>
+  const pendingDeliveries = sockets.map((socket) =>
     waitForWebSocketMessage(socket, (message) => message.type === "ball" && message.seq > lastKnownSeq, 7000)
-  ));
+  );
+  const startedAt = Date.now();
+  const simulated = await request("/api/matches/demo/simulate", {
+    method: "POST",
+    token: adminToken
+  });
+  assert.equal(simulated.response.status, 201);
+  const deliveries = await Promise.all(pendingDeliveries);
   const elapsed = Date.now() - startedAt;
   assert.equal(new Set(deliveries.map((ball) => ball.seq)).size, 1, "All clients should receive the same next delivery");
   assert.ok(elapsed < 1000, `50-client fan-out took ${elapsed}ms`);
