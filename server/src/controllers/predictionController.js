@@ -58,6 +58,8 @@ export function submitPrediction(req, res) {
       INSERT INTO predictions
       (user_id, match_id, innings, over_number, bucket)
       VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(user_id, match_id, innings, over_number)
+      DO UPDATE SET bucket = excluded.bucket, points = 0
     `).run(userId, matchId, innings, over, bucket);
 
     return res.status(201).json({
@@ -151,7 +153,9 @@ export function getMyPrediction(req, res) {
     );
 
     return res.json({
-      prediction: prediction ? prediction.bucket : null
+      prediction: prediction ? prediction.bucket : null,
+      innings: match.innings,
+      over: currentOver
     });
 
   } catch (error) {
