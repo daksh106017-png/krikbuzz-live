@@ -289,7 +289,7 @@ const guestChatMessage = await guestChatReceived;
 guestSocket.close();
 const guestChatRow = db.prepare("SELECT user_id, username FROM chat_messages WHERE id = ?").get(guestChatMessage.id);
 assert.equal(guestChatRow.user_id, null);
-assert.match(guestChatRow.username, /^Guest-\\d{4}$/);
+assert.match(guestChatRow.username, /^Guest-\d{4}$/);
 console.log("PASS unauthenticated guest WebSocket chat and nullable guest persistence");
 
 const deleted = await request(`/api/admin/chat/${chatMessage.id}`, {
