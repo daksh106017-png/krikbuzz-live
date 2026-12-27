@@ -342,6 +342,7 @@ const lastKnownSeq = historyBeforeFanout.data.balls.at(-1)?.seq || 0;
 const sockets = await Promise.all(
   Array.from({ length: 50 }, () => openSocket(`/ws?matchId=demo&since=${lastKnownSeq}`))
 );
+let maxFanoutSeq = lastKnownSeq;
 try {
   const pendingDeliveries = sockets.map((socket) =>
     waitForWebSocketMessage(socket, (message) => message.type === "ball" && message.seq > lastKnownSeq, 7000)
@@ -355,6 +356,7 @@ try {
   const deliveries = await Promise.all(pendingDeliveries);
   const elapsed = Date.now() - startedAt;
   assert.equal(new Set(deliveries.map((ball) => ball.seq)).size, 1, "All clients should receive the same next delivery");
+  maxFanoutSeq = deliveries[0].seq;
   assert.ok(elapsed < 1000, `50-client fan-out took ${elapsed}ms`);
   console.log(`PASS 50-client WebSocket fan-out in ${elapsed}ms`);
   const replay = await openSocket(`/ws?matchId=demo&since=${lastKnownSeq}`);
@@ -374,7 +376,16 @@ const reset = await request("/api/admin/match/reset", {
   token: adminToken
 });
 assert.equal(reset.response.status, 200);
-console.log("PASS admin match reset");
+const historyAfterReset = await request("/api/matches/demo/balls?since=0");
+assert.ok(historyAfterReset.data.balls.some((ball) => ball.seq === maxFanoutSeq), "Reset must preserve prior delivery history");
+const nextCycleBall = await request("/api/matches/demo/simulate", {
+  method: "POST",
+  token: adminToken
+});
+assert.equal(nextCycleBall.response.status, 201);
+assert.ok(nextCycleBall.data.ball.seq > maxFanoutSeq, "Sequence numbers must remain monotonic after reset");
+assert.equal(nextCycleBall.data.ball.cycle, reset.data.match.cycle);
+console.log("PASS reset preserves ball history and sequence numbers remain monotonic");
 
 db.close();
 console.log("All backend integration smoke tests passed.");
