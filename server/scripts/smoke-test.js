@@ -316,14 +316,17 @@ assert.ok(chatHistory.data.messages.some((message) => message.id === chatMessage
 console.log("PASS persisted chat history");
 
 const guestSocket = await openSocket("/ws?matchId=demo&since=0");
-const guestChatReceived = waitForWebSocketMessage(guestSocket, (message) => message.type === "chat" && message.content === "CI guest chat integration test");
-guestSocket.send(JSON.stringify({ type: "chat_message", content: "CI guest chat integration test" }));
-const guestChatMessage = await guestChatReceived;
+const guestChatRejected = waitForWebSocketMessage(
+  guestSocket,
+  (message) => message.type === "chat_error" && /log in/i.test(message.message)
+);
+guestSocket.send(JSON.stringify({ type: "chat_message", content: "CI guest chat must be rejected" }));
+const guestChatError = await guestChatRejected;
 guestSocket.close();
-const guestChatRow = db.prepare("SELECT user_id, username FROM chat_messages WHERE id = ?").get(guestChatMessage.id);
-assert.equal(guestChatRow.user_id, null);
-assert.match(guestChatRow.username, /^Guest-\d{4}$/);
-console.log("PASS unauthenticated guest WebSocket chat and nullable guest persistence");
+assert.match(guestChatError.message, /log in/i);
+const guestChatHistory = await request("/api/chat/history");
+assert.ok(!guestChatHistory.data.messages.some((message) => message.content === "CI guest chat must be rejected"));
+console.log("PASS unauthenticated visitors can view chat but cannot post");
 
 const deleted = await request(`/api/admin/chat/${chatMessage.id}`, {
   method: "DELETE",

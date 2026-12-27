@@ -5,12 +5,12 @@ const recentMessages = new Map();
 
 export function handleChatMessage(ws, message, clients) {
   try {
-    const user = ws.user || ws.guestUser;
+    const user = ws.user;
 
     if (!user) {
       ws.send(JSON.stringify({
         type: "chat_error",
-        message: "Chat identity is unavailable. Please reconnect."
+        message: "Please log in to send messages in the Fan Zone."
       }));
       return;
     }
@@ -59,7 +59,7 @@ export function handleChatMessage(ws, message, clients) {
     const saved = db.prepare(`
       INSERT INTO chat_messages (user_id, username, content)
       VALUES (?, ?, ?)
-    `).run(ws.user ? ws.user.id : null, user.username, content);
+    `).run(user.id, user.username, content);
 
     const chatMessage = {
       type: "chat",
