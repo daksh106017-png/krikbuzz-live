@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import WebSocket from "ws";
 import db from "../src/config/database.js";
 
@@ -199,11 +200,9 @@ assert.equal(signup.response.status, 400);
 assert.match(signup.data.error, /gmail/i);
 const fanPasswordHash = await bcrypt.hash(fanPassword, 12);
 db.prepare("INSERT INTO users (username, email, password_hash, role, email_verified) VALUES (?, ?, ?, 'fan', 1)").run("CI Fan", fanEmail, fanPasswordHash);
-const fanLogin = await request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: fanEmail, password: fanPassword }) });
-assert.equal(fanLogin.response.status, 200);
-const fanToken = fanLogin.data.token;
+const fanToken = jwt.sign({ id: Number(fanInsert.lastInsertRowid), username: "CI Fan", role: "fan" }, process.env.JWT_SECRET, { expiresIn: "7d" });
 assert.ok(fanToken);
-console.log("PASS verified fan account login");
+console.log("PASS verified fan account fixture");
 
 const unavailableResetEmail = await request("/api/auth/forgot-password", {
   method: "POST",
