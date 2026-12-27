@@ -18,6 +18,7 @@ const [authLoading, setAuthLoading] = useState(false);
 const [chatMessages, setChatMessages] = useState([]);
 const [chatInput, setChatInput] = useState("");
 const [chatMessage, setChatMessage] = useState("");
+const [chatDisplayName, setChatDisplayName] = useState("Guest");
 const [adminMessage, setAdminMessage] = useState("");
 const [adminLoading, setAdminLoading] = useState(false);
 useEffect(() => {
@@ -100,13 +101,6 @@ function handleLogout() {
 }
 
 function sendChatMessage() {
-  const token = localStorage.getItem("krikbuzz_token");
-
-  if (!token) {
-    setChatMessage("Please log in to participate in Fan Chat.");
-    return;
-  }
-
   if (!chatInput.trim()) return;
 
   if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
@@ -544,6 +538,7 @@ if (data.type === "match_reset") {
 
   // Connection confirmation
   if (data.type === "connected") {
+    setChatDisplayName(data.username || "Guest");
     console.log("WebSocket connected:", data);
     return;
   }
@@ -1241,6 +1236,10 @@ socket.onclose = () => {
     <div>
       <h2>Fan Zone Live Chat</h2>
       <p>Discuss every delivery with other cricket fans.</p>
+      <p className="chat-identity">
+        Chatting as <strong>{authUser?.username || chatDisplayName}</strong>
+        {!authUser && " · No account required"}
+      </p>
     </div>
 
     <div>
@@ -1311,23 +1310,18 @@ socket.onclose = () => {
   <div className="chat-input-area">
     <input
       type="text"
-      placeholder={
-        authUser
-          ? "Type your message..."
-          : "Login to join the conversation"
-      }
+      placeholder="Type your message..."
       value={chatInput}
       onChange={(e) => setChatInput(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") sendChatMessage();
       }}
       maxLength={300}
-      disabled={!authUser}
     />
 
     <button
       onClick={sendChatMessage}
-      disabled={!authUser || !chatInput.trim()}
+      disabled={!chatInput.trim()}
     >
       Send
     </button>

@@ -4,6 +4,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
+import { randomInt, randomUUID } from "node:crypto";
 import matchEvents from "./utils/matchEvents.js";
 import authRoutes from "./routes/authRoutes.js";
 import predictionRoutes from "./routes/predictionRoutes.js";
@@ -177,13 +178,18 @@ server.on("upgrade", (request, socket, head) => {
   wss.handleUpgrade(request, socket, head, (ws) => {
     ws.lastSeq = since;
     ws.user = authenticatedUser;
+    ws.guestUser = authenticatedUser ? null : {
+      id: "guest:" + randomUUID(),
+      username: "Guest-" + randomInt(1000, 10000)
+    };
 
     wss.emit("connection", ws);
 
     ws.send(JSON.stringify({
       type: "connected",
       matchId: "demo",
-      authenticated: Boolean(authenticatedUser)
+      authenticated: Boolean(authenticatedUser),
+      username: authenticatedUser?.username || ws.guestUser.username
     }));
 
     // Replay missed deliveries
