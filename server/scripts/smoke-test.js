@@ -296,6 +296,20 @@ const httpChat = await request("/api/matches/demo/chat", {
   body: JSON.stringify({ text: "CI HTTP chat contract test" })
 });
 assert.equal(httpChat.response.status, 201);
+for (let attempt = 0; attempt < 2; attempt += 1) {
+  const extraChat = await request("/api/matches/demo/chat", {
+    method: "POST",
+    token: fanToken,
+    body: JSON.stringify({ text: `Rate limit test ${attempt}` })
+  });
+  assert.equal(extraChat.response.status, 201);
+}
+const limitedChat = await request("/api/matches/demo/chat", {
+  method: "POST",
+  token: fanToken,
+  body: JSON.stringify({ text: "This sixth message should be limited" })
+});
+assert.equal(limitedChat.response.status, 429);
 const chatHistory = await request("/api/chat/history");
 assert.ok(chatHistory.data.messages.some((message) => message.id === chatMessage.id));
 assert.ok(chatHistory.data.messages.some((message) => message.id === httpChat.data.message.id));
