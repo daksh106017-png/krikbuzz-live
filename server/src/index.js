@@ -5,6 +5,10 @@ import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
+import { authenticateToken, requireRole } from "./middleware/authMiddleware.js";
+import { askMatch } from "./controllers/askController.js";
+import { generateBallCommentary } from "./services/aiService.js";
+import db from "./config/database.js";
 import matchEvents from "./utils/matchEvents.js";
 import authRoutes from "./routes/authRoutes.js";
 import predictionRoutes from "./routes/predictionRoutes.js";
@@ -12,11 +16,13 @@ import adminRoutes from "./routes/adminRoutes.js";
 import {
   getMatchData,
   getBallsSince,
-  startSimulator
+  startSimulator,
+  generateBall
 } from "./simulator/matchSimulator.js";
 
 import {
   handleChatMessage,
+  createChatMessage,
   getChatHistory
 } from "./controllers/chatController.js";
 
@@ -42,6 +48,31 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", predictionRoutes);
 app.use("/api/admin", adminRoutes);
+
+app.post("/api/matches/:id/ask", askMatch);
+app.post("/api/matches/:id/simulate", authenticateToken, requireRole("admin"), (req, res) => {
+  if (req.params.id !== "demo") return res.status(404).json({ error: "Match not found" });
+  const ball = generateBall();
+  if (!ball) return res.status(409).json({ error: "The simulator is paused or the match is transitioning." });
+  broadcastBall(ball);
+  generateBallCommentary(ball).then((commentary) => {
+    if (!commentary) return;
+    db.prepare("UPDATE balls SET commentary = ? WHERE match_id = ? AND seq = ?").run(commentary, "demo", ball.seq);
+    matchEvents.emit("update", { type: "commentary_update", seq: ball.seq, commentary });
+  }).catch((error) => console.warn("Commentary update failed:", error.message));
+  res.status(201).json({ ball });
+});
+app.post("/api/matches/:id/chat", authenticateToken, async (req, res) => {
+  if (req.params.id !== "demo") return res.status(404).json({ error: "Match not found" });
+  try {
+    const result = await createChatMessage(req.user, req.body?.text);
+    if (result.status !== 201) return res.status(result.status).json({ error: result.error });
+    return res.status(201).json({ message: result.message });
+  } catch (error) {
+    console.error("HTTP chat error:", error);
+    return res.status(500).json({ error: "Could not send chat message" });
+  }
+});
 // HTTP server
 const server = createServer(app);
 
@@ -125,7 +156,7 @@ wss.on("connection", (ws) => {
       const message = JSON.parse(rawMessage.toString());
 
       if (message.type === "chat_message") {
-        handleChatMessage(ws, message, wss.clients);
+        handleChatMessage(ws, message);
       }
     } catch (error) {
       ws.send(JSON.stringify({

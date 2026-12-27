@@ -18,7 +18,8 @@ function createToken(user) {
 // USER SIGNUP
 export async function signup(req, res) {
   try {
-    const { username, email, password } = req.body;
+    const username = req.body?.name ?? req.body?.username;
+    const { email, password } = req.body || {};
 
     if (
       typeof username !== "string" ||
@@ -80,6 +81,7 @@ export async function signup(req, res) {
     const user = {
       id: Number(result.lastInsertRowid),
       username: cleanUsername,
+      name: cleanUsername,
       email: cleanEmail,
       role: "fan"
     };
@@ -143,6 +145,7 @@ export async function login(req, res) {
     const safeUser = {
       id: user.id,
       username: user.username,
+      name: user.username,
       email: user.email,
       role: user.role
     };
