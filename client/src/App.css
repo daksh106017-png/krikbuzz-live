@@ -895,3 +895,9 @@ footer {
   .navbar > div:last-child span { display: none; }
   .navbar > div:last-child .login { padding: 10px 13px; }
 }
+
+.auth-panel button:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  transform: none;
+}
