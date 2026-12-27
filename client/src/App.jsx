@@ -368,7 +368,7 @@ async function controlMatch(action) {
 
   if (action === "reset") {
     const confirmed = window.confirm(
-      "Are you sure you want to reset the match? This will clear the current score and ball history."
+      "Are you sure you want to start a new demo match? Previous ball history will be retained."
     );
 
     if (!confirmed) return;
@@ -1213,7 +1213,7 @@ socket.onclose = () => {
           ) : (
             commentary.map((ball) => (
               <article className="commentary-card" key={ball.seq}>
-                <strong className="commentary-over">{ball.over}.{ball.ballInOver}</strong>
+                <strong className="commentary-over">{Number(ball.over) + 1}.{ball.ballInOver}</strong>
                 <span className="commentary-event">{ball.wicket ? "WICKET" : ball.runs === 6 ? "SIX" : ball.runs === 4 ? "FOUR" : `${ball.runs} RUN${ball.runs === 1 ? "" : "S"}`}</span>
                 <p className="commentary-text">{ball.commentary || (ball.wicket ? "A wicket falls!" : `${ball.runs} runs added to the total.`)}</p>
                 <small>{ball.battingTeam} · {ball.innings === 1 ? "1st" : "2nd"} innings · Delivery #{ball.seq}</small>
