@@ -57,7 +57,11 @@ function mirrorUser(user) {
   `).run(id, user.username, user.email, user.password_hash, user.role);
 }
 
-export async function closeAuthStore() {\n  if (pool) await pool.end();\n}\n\nexport async function findAuthUser(email) {
+export async function closeAuthStore() {
+  if (pool) await pool.end();
+}
+
+export async function findAuthUser(email) {
   if (!pool) return db.prepare("SELECT * FROM users WHERE email = ?").get(email) || null;
   const result = await pool.query("SELECT id, username, email, password_hash, role FROM users WHERE email = $1", [email]);
   return result.rows[0] || null;
