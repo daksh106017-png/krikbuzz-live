@@ -437,8 +437,11 @@ useEffect(() => {
         0
       );
 
-      setMatch({ ...currentMatch, balls: history });
-      setCommentary(history.slice(-8).reverse());
+      const activeHistory = history.filter((ball) =>
+        Number(ball.cycle || 1) === Number(currentMatch.cycle || 1)
+      );
+      setMatch({ ...currentMatch, balls: activeHistory });
+      setCommentary(activeHistory.slice(-8).reverse());
       setServerStatus("Connected");
 
       
@@ -593,12 +596,17 @@ if (data.type === "match_reset") {
 
   setMatch((previous) => {
     if (!previous) return previous;
+    const ballCycle = Number(ball.cycle || previous.cycle || 1);
+    const currentCycle = Number(previous.cycle || 1);
+    if (ballCycle < currentCycle) return previous;
 
-    const newInnings = ball.innings !== previous.innings;
+    const newCycle = ballCycle > currentCycle;
+    const newInnings = newCycle || ball.innings !== previous.innings;
 
     const currentRuns = newInnings ? 0 : previous.runs;
     const currentWickets = newInnings ? 0 : previous.wickets;
     const currentLegalBalls = newInnings ? 0 : previous.legalBalls;
+    const previousBalls = newCycle ? [] : (previous.balls || []);
 
     const legalBalls = ball.legal
       ? currentLegalBalls + 1
@@ -609,6 +617,7 @@ if (data.type === "match_reset") {
 
     return {
       ...previous,
+      cycle: ballCycle,
       innings: ball.innings,
       battingTeam: ball.battingTeam,
       runs,
@@ -619,12 +628,17 @@ if (data.type === "match_reset") {
         legalBalls === 0
           ? "0.00"
           : (runs / (legalBalls / 6)).toFixed(2),
-      balls: [...(previous.balls || []), ball]
+      balls: [...previousBalls, ball]
     };
   });
 
   // Update ball-by-ball commentary
-  setCommentary((previous) => [ball, ...previous].slice(0, 8));
+  setCommentary((previous) => {
+    const latestCycle = Number(previous[0]?.cycle || ball.cycle || 1);
+    const incomingCycle = Number(ball.cycle || latestCycle);
+    if (incomingCycle < latestCycle) return previous;
+    return incomingCycle > latestCycle ? [ball] : [ball, ...previous].slice(0, 8);
+  });
 };
 
 socket.onerror = () => {
@@ -993,8 +1007,7 @@ socket.onclose = () => {
             commentary.map((ball) => (
               <article className="commentary-card" key={ball.seq}>
                 <strong>
-                  {Math.floor((ball.seq - 1) / 6)}.
-                  {((ball.seq - 1) % 6) + 1}
+                  {Number(ball.over) + 1}.{ball.ballInOver}
                 </strong>
                 <span>
                   {ball.commentary ||
