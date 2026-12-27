@@ -1,5 +1,6 @@
 
 import db from "../config/database.js";
+import matchEvents from "../utils/matchEvents.js";
 
 const outcomes = [
   { runs: 0, wicket: false },
@@ -138,6 +139,11 @@ function generateBall() {
 
     console.log("New demo match started! India is batting.");
     match = getMatchData();
+    matchEvents.emit("update", {
+      type: "match_control",
+      action: "new_match",
+      match
+    });
   }
 
   if (match.status !== "live") return null;
@@ -154,6 +160,11 @@ function generateBall() {
     `).run("demo");
 
     console.log("First innings completed. Second innings started.");
+    matchEvents.emit("update", {
+      type: "match_control",
+      action: "innings_changed",
+      match: getMatchData()
+    });
     return null;
   }
 
@@ -163,6 +174,11 @@ function generateBall() {
     `).run("demo");
 
     console.log("Match completed!");
+    matchEvents.emit("update", {
+      type: "match_control",
+      action: "completed",
+      match: getMatchData()
+    });
     return null;
   }
 
