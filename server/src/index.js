@@ -5,6 +5,8 @@ import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
+import { authenticateToken } from "./middleware/authMiddleware.js";
+import { askMatch } from "./controllers/askController.js";
 import matchEvents from "./utils/matchEvents.js";
 import authRoutes from "./routes/authRoutes.js";
 import predictionRoutes from "./routes/predictionRoutes.js";
@@ -17,6 +19,7 @@ import {
 
 import {
   handleChatMessage,
+  createChatMessage,
   getChatHistory
 } from "./controllers/chatController.js";
 
@@ -42,6 +45,19 @@ app.use(express.json());
 app.use("/api/auth", authRoutes);
 app.use("/api/matches", predictionRoutes);
 app.use("/api/admin", adminRoutes);
+
+app.post("/api/matches/:id/ask", askMatch);
+app.post("/api/matches/:id/chat", authenticateToken, async (req, res) => {
+  if (req.params.id !== "demo") return res.status(404).json({ error: "Match not found" });
+  try {
+    const result = await createChatMessage(req.user, req.body?.text);
+    if (result.status !== 201) return res.status(result.status).json({ error: result.error });
+    return res.status(201).json({ message: result.message });
+  } catch (error) {
+    console.error("HTTP chat error:", error);
+    return res.status(500).json({ error: "Could not send chat message" });
+  }
+});
 // HTTP server
 const server = createServer(app);
 
@@ -125,7 +141,7 @@ wss.on("connection", (ws) => {
       const message = JSON.parse(rawMessage.toString());
 
       if (message.type === "chat_message") {
-        handleChatMessage(ws, message, wss.clients);
+        handleChatMessage(ws, message);
       }
     } catch (error) {
       ws.send(JSON.stringify({
