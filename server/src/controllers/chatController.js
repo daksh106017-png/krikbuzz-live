@@ -3,11 +3,6 @@ import db from "../config/database.js";
 
 const recentMessages = new Map();
 
-const blockedWords = [
-  "badword1",
-  "badword2"
-];
-
 export function handleChatMessage(ws, message, clients) {
   try {
     const user = ws.user;
@@ -20,7 +15,15 @@ export function handleChatMessage(ws, message, clients) {
       return;
     }
 
-    const content = String(message.content || "").trim();
+    if (typeof message.content !== "string") {
+      ws.send(JSON.stringify({
+        type: "chat_error",
+        message: "Message must be plain text."
+      }));
+      return;
+    }
+
+    const content = message.content.trim();
 
     if (!content || content.length > 300) {
       ws.send(JSON.stringify({
@@ -42,18 +45,16 @@ export function handleChatMessage(ws, message, clients) {
       return;
     }
 
-    const normalized = content.toLowerCase();
-
-    if (blockedWords.some(word => normalized.includes(word))) {
-      ws.send(JSON.stringify({
-        type: "chat_error",
-        message: "Message rejected by moderation."
-      }));
-      return;
-    }
-
     recent.push(now);
     recentMessages.set(user.id, recent);
+
+    if (recentMessages.size > 1000) {
+      for (const [userId, timestamps] of recentMessages) {
+        const activeTimestamps = timestamps.filter(time => now - time < 10000);
+        if (activeTimestamps.length) recentMessages.set(userId, activeTimestamps);
+        else recentMessages.delete(userId);
+      }
+    }
 
     const saved = db.prepare(`
       INSERT INTO chat_messages (user_id, username, content)
