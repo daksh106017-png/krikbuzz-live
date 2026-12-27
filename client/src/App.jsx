@@ -1,6 +1,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import "./App.css";
+import { apiUrl, webSocketUrl } from "./api.js";
 
 function App() {
   const [serverStatus, setServerStatus] = useState("Checking...");
@@ -22,7 +23,7 @@ const [adminLoading, setAdminLoading] = useState(false);
 useEffect(() => {
   async function loadChatHistory() {
     try {
-      const response = await fetch("/api/chat/history");
+      const response = await fetch(apiUrl("/api/chat/history"));
 
       if (!response.ok) {
         throw new Error("Could not load chat history");
@@ -60,7 +61,7 @@ async function handleAuthSubmit(event) {
   try {
     const endpoint = authMode === "signup" ? "signup" : "login";
 
-    const response = await fetch(`/api/auth/${endpoint}`, {
+    const response = await fetch(apiUrl(`/api/auth/${endpoint}`), {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -132,7 +133,7 @@ async function deleteChatMessage(messageId) {
   const token = localStorage.getItem("krikbuzz_token");
 
   try {
-    const response = await fetch(`/api/admin/chat/${messageId}`, {
+    const response = await fetch(apiUrl(`/api/admin/chat/${messageId}`), {
       method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`
@@ -161,7 +162,7 @@ async function clearAllChat() {
   const token = localStorage.getItem("krikbuzz_token");
 
   try {
-    const response = await fetch("/api/admin/chat", {
+    const response = await fetch(apiUrl("/api/admin/chat"), {
       method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`
@@ -198,8 +199,7 @@ async function submitPrediction() {
   try {
     const currentOver = Math.floor(match.legalBalls / 6) + 1;
 
-    const response = await fetch(
-      `/api/matches/${match.id}/predictions`,
+    const response = await fetch(apiUrl(`/api/matches/${match.id}/predictions`),
       {
         method: "POST",
         headers: {
@@ -234,7 +234,7 @@ async function submitPrediction() {
 
 async function loadLeaderboard() {
   try {
-    const response = await fetch("/api/matches/demo/leaderboard");
+    const response = await fetch(apiUrl("/api/matches/demo/leaderboard"));
 
     if (!response.ok) {
       throw new Error("Leaderboard unavailable");
@@ -254,7 +254,7 @@ async function loadAiInsight() {
   setAiInsightError("");
 
   try {
-    const response = await fetch("/api/matches/demo/ai-insights", {
+    const response = await fetch(apiUrl("/api/matches/demo/ai-insights"), {
       method: "POST",
       headers: { "Content-Type": "application/json" }
     });
@@ -274,8 +274,7 @@ async function loadMyPrediction() {
   if (!token || !match) return;
 
   try {
-    const response = await fetch(
-      `/api/matches/${match.id}/predictions/me`,
+    const response = await fetch(apiUrl(`/api/matches/${match.id}/predictions/me`),
       {
         headers: {
           Authorization: `Bearer ${token}`
@@ -319,7 +318,7 @@ async function controlMatch(action) {
     setAdminLoading(true);
     setAdminMessage("");
 
-    const response = await fetch(`/api/admin/match/${action}`, {
+    const response = await fetch(apiUrl(`/api/admin/match/${action}`), {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -374,7 +373,7 @@ useEffect(() => {
     if (!token) return;
 
     try {
-      const response = await fetch("/api/auth/me", {
+      const response = await fetch(apiUrl("/api/auth/me"), {
         headers: {
           Authorization: `Bearer ${token}`
         }
@@ -417,8 +416,7 @@ useEffect(() => {
 
   async function startLiveMatch() {
     try {
-      const snapshotResponse = await fetch(
-        "/api/matches/demo/snapshot",
+      const snapshotResponse = await fetch(apiUrl("/api/matches/demo/snapshot"),
         { cache: "no-store" }
       );
       if (!snapshotResponse.ok) {
@@ -441,14 +439,13 @@ useEffect(() => {
 
       
 
-      const protocol =
-        window.location.protocol === "https:" ? "wss:" : "ws:";
+
 
      const token = localStorage.getItem("krikbuzz_token");
      let ticket = null;
 
      if (token) {
-       const ticketResponse = await fetch("/api/auth/ws-ticket", {
+       const ticketResponse = await fetch(apiUrl("/api/auth/ws-ticket"), {
          method: "POST",
          headers: { Authorization: `Bearer ${token}` }
        });
@@ -462,9 +459,7 @@ useEffect(() => {
 
      if (cancelled) return;
 
-const socketUrl =
-  `${protocol}//${window.location.host}/ws?matchId=${currentMatch.id}&since=${lastSeq}` +
-  (ticket ? `&ticket=${encodeURIComponent(ticket)}` : "");
+const socketUrl = webSocketUrl(currentMatch.id, lastSeq, ticket);
 
 socket = new WebSocket(socketUrl);
 socketRef.current = socket;
@@ -683,8 +678,7 @@ socket.onclose = () => {
 
     async function restorePredictionForCurrentOver() {
       try {
-        const response = await fetch(
-          `/api/matches/${match.id}/predictions/me`,
+        const response = await fetch(apiUrl(`/api/matches/${match.id}/predictions/me`),
           { headers: { Authorization: `Bearer ${token}` } }
         );
         if (!response.ok) throw new Error("Could not load saved prediction");
