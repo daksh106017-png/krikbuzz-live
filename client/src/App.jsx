@@ -7,6 +7,7 @@ function App() {
   const [match, setMatch] = useState(null);
   const [commentary, setCommentary] = useState([]);
   const [connection, setConnection] = useState("Connecting...");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
 const [authMode, setAuthMode] = useState("login");
 const [showAuth, setShowAuth] = useState(false);
@@ -586,12 +587,25 @@ socket.onclose = () => {
     <div className="app">
       <header className="navbar">
         <div className="logo">KRIK<span>BUZZ</span></div>
-        <nav>
-          <a className="active" href="#home">Home</a>
-          <a href="#matches">Matches</a>
-          <a href="#commentary">Commentary</a>
-          <a href="#predictions">Predictions</a>
-          <a href="#leaderboard">Leaderboard</a>
+        <button
+          className="mobile-menu-toggle"
+          type="button"
+          aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="primary-navigation"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+        <nav id="primary-navigation" className={mobileMenuOpen ? "nav-open" : ""}>
+          <a className="active" href="#home" onClick={() => setMobileMenuOpen(false)}>Home</a>
+          <a href="#matches" onClick={() => setMobileMenuOpen(false)}>Matches</a>
+          <a href="#commentary" onClick={() => setMobileMenuOpen(false)}>Commentary</a>
+          <a href="#predictions" onClick={() => setMobileMenuOpen(false)}>Predictions</a>
+          <a href="#leaderboard" onClick={() => setMobileMenuOpen(false)}>Leaderboard</a>
+          <a href="#chat" onClick={() => setMobileMenuOpen(false)}>Fan Zone</a>
         </nav>
        
 {authUser ? (
@@ -637,6 +651,9 @@ socket.onclose = () => {
       {authMode === "signup" && (
         <input
           type="text"
+          name="username"
+          autoComplete="username"
+          aria-label="Username"
           placeholder="Username"
           required
           minLength={3}
@@ -649,6 +666,9 @@ socket.onclose = () => {
 
       <input
         type="email"
+        name="email"
+        autoComplete="email"
+        aria-label="Email address"
         placeholder="Email address"
         required
         value={authForm.email}
@@ -659,6 +679,9 @@ socket.onclose = () => {
 
       <input
         type="password"
+        name="password"
+        autoComplete={authMode === "login" ? "current-password" : "new-password"}
+        aria-label="Password"
         placeholder="Password (minimum 8 characters)"
         required
         minLength={8}
@@ -689,7 +712,7 @@ socket.onclose = () => {
       </button>
     </p>
 
-    <p>{authMessage}</p>
+    {authMessage && <p className="auth-feedback" role="status" aria-live="polite">{authMessage}</p>}
 
     <p className="auth-terms">By continuing, you agree to use Krikbuzz Live respectfully.</p>
     </section>
