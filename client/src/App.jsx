@@ -445,10 +445,23 @@ useEffect(() => {
         window.location.protocol === "https:" ? "wss:" : "ws:";
 
      const token = localStorage.getItem("krikbuzz_token");
+     let ticket = null;
+
+     if (token) {
+       const ticketResponse = await fetch("/api/auth/ws-ticket", {
+         method: "POST",
+         headers: { Authorization: `Bearer ${token}` }
+       });
+       if (!ticketResponse.ok) {
+         throw new Error("Could not securely connect your account to live chat. Please log in again.");
+       }
+       const ticketData = await ticketResponse.json();
+       ticket = ticketData.ticket;
+     }
 
 const socketUrl =
   `${protocol}//${window.location.host}/ws?matchId=${currentMatch.id}&since=${lastSeq}` +
-  (token ? `&token=${encodeURIComponent(token)}` : "");
+  (ticket ? `&ticket=${encodeURIComponent(ticket)}` : "");
 
 socket = new WebSocket(socketUrl);
 socketRef.current = socket;
