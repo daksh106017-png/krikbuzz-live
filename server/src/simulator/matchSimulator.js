@@ -48,6 +48,7 @@ function getMatchData() {
     runs: match.runs,
     wickets: match.wickets,
     legalBalls: match.legal_balls,
+    cycle: match.cycle,
     overs,
     runRate,
     simulatorPaused
@@ -69,18 +70,20 @@ function getBallsSince(since = 0) {
     wicket: Boolean(ball.wicket),
     legal: Boolean(ball.legal),
     battingTeam: ball.batting_team,
+    cycle: ball.cycle,
     commentary: ball.commentary
   }));
 }
 
-function settleOver(innings, overNumber) {
+function settleOver(innings, overNumber, cycle) {
   const result = db.prepare(`
     SELECT COALESCE(SUM(runs), 0) AS totalRuns
     FROM balls
     WHERE match_id = ?
       AND innings = ?
       AND over_number = ?
-  `).get("demo", innings, overNumber);
+      AND cycle = ?
+  `).get("demo", innings, overNumber, cycle);
 
   const totalRuns = result.totalRuns;
 
@@ -124,7 +127,6 @@ function generateBall() {
 
   if (match.status === "completed") {
     const startNewMatch = db.transaction(() => {
-      db.prepare("DELETE FROM balls WHERE match_id = ?").run("demo");
       db.prepare("DELETE FROM predictions WHERE match_id = ?").run("demo");
       db.prepare(`
         UPDATE matches
@@ -133,7 +135,8 @@ function generateBall() {
             batting_team = team1,
             runs = 0,
             wickets = 0,
-            legal_balls = 0
+            legal_balls = 0,
+            cycle = cycle + 1
         WHERE id = ?
       `).run("demo");
     });
@@ -158,7 +161,8 @@ function generateBall() {
           batting_team = team2,
           runs = 0,
           wickets = 0,
-          legal_balls = 0
+          legal_balls = 0,
+          cycle = cycle + 1
       WHERE id = ?
     `).run("demo");
 
@@ -198,7 +202,8 @@ function generateBall() {
     runs: outcome.runs,
     wicket: outcome.wicket && match.wickets < 10,
     legal: true,
-    battingTeam: match.battingTeam
+    battingTeam: match.battingTeam,
+    cycle: match.cycle
   };
 
   ball.commentary = getCommentary(ball);
@@ -208,8 +213,8 @@ function generateBall() {
     db.prepare(`
       INSERT INTO balls
       (match_id, seq, innings, over_number, ball_in_over,
-       runs, wicket, legal, batting_team, commentary)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       runs, wicket, legal, batting_team, cycle, commentary)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       "demo",
       ball.seq,
@@ -220,6 +225,7 @@ function generateBall() {
       ball.wicket ? 1 : 0,
       1,
       ball.battingTeam,
+      ball.cycle,
       ball.commentary
     );
 
@@ -235,7 +241,7 @@ function generateBall() {
       match.wickets + (ball.wicket ? 1 : 0) >= 10;
 
     if (ball.ballInOver === 6 || inningsEnded) {
-      settleOver(ball.innings, ball.over);
+      settleOver(ball.innings, ball.over, ball.cycle);
     }
   });
 
@@ -261,10 +267,6 @@ function resumeSimulator() {
 // Admin: reset match
 function resetMatch() {
   const reset = db.transaction(() => {
-    db.prepare(
-      "DELETE FROM balls WHERE match_id = ?"
-    ).run("demo");
-
     db.prepare(
       "DELETE FROM predictions WHERE match_id = ?"
     ).run("demo");
