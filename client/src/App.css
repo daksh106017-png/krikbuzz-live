@@ -1196,3 +1196,100 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .ai-insight-result small { display: block; margin-top: 16px; color: #8ea3ba; font-size: 11px; }
 .ai-disclaimer { margin: 16px 0 0; color: #7f91a7; font-size: 11px; line-height: 1.55; }
 @media (max-width: 680px) { .ai-analyst-header { align-items: stretch; flex-direction: column; } .ai-generate-button { width: 100%; } .ai-insight-result { padding: 17px; } }
+
+
+/* Krikbuzz Live — true-black broadcast theme */
+:root {
+  color-scheme: dark;
+  --kb-bg: #000000;
+  --kb-panel: #080808;
+  --kb-panel-raised: #101010;
+  --kb-line: #242424;
+  --kb-muted: #a3a3a3;
+  --kb-green: #20d78a;
+}
+html, body, #root, .app, main {
+  background: #000 !important;
+  color: #f5f5f5;
+}
+body {
+  background-image: none !important;
+}
+.navbar, .navbar nav, .mobile-menu-toggle {
+  background: #050505 !important;
+  border-color: #242424 !important;
+}
+.match-card, .feature-card, .fan-chat, .admin-dashboard,
+.recent-over, .score-details, .ai-analyst, .match-pulse,
+.commentary-card, .pulse-card, .leaderboard-row {
+  background: #080808 !important;
+  color: #f5f5f5 !important;
+  border-color: #242424 !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,.48);
+}
+.match-card {
+  background-image: none !important;
+}
+.match-card::before { display: none; }
+.auth-panel {
+  background: #080808 !important;
+  border-color: #292929 !important;
+}
+.chat-messages, .chat-input-area input, .auth-panel input,
+.prediction-option, .ball-result {
+  background: #030303 !important;
+  color: #f5f5f5 !important;
+  border-color: #292929 !important;
+}
+.score-stat strong, .team strong, .section-heading h2,
+.feature-card h3, .ai-analyst h2 {
+  color: #f5f5f5;
+}
+.score-stat span, .recent-caption, .subtitle,
+.feature-card p, .ai-analyst p, .commentary-card small {
+  color: #a3a3a3;
+}
+.ai-analyst {
+  margin: 28px 0;
+  padding: clamp(22px, 3vw, 32px);
+  border: 1px solid #292929;
+  border-radius: 18px;
+}
+.ai-analyst-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.ai-analyst-header > div { max-width: 650px; }
+.ai-analyst-header h2 { margin: 4px 0 10px; font-size: clamp(24px, 3vw, 32px); }
+.ai-analyst-header p { line-height: 1.65; }
+.ai-generate-button {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid rgba(32,215,138,.45);
+  border-radius: 10px;
+  background: #20d78a;
+  color: #00140b;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ai-generate-button:disabled { opacity: .55; cursor: wait; }
+.ai-insight-result {
+  margin-top: 22px;
+  padding: 20px;
+  background: #020202;
+  border: 1px solid #303030;
+  border-left: 3px solid #20d78a;
+  border-radius: 12px;
+}
+.ai-insight-result p { color: #f1f1f1; line-height: 1.8; white-space: pre-wrap; }
+.ai-insight-result small { display: block; margin-top: 14px; color: #929292; }
+.ai-status { margin-top: 16px; color: #b5b5b5 !important; font-size: 13px; }
+.ai-error { margin-top: 16px; color: #ff9292 !important; font-size: 13px; }
+.ai-disclaimer { margin-top: 18px; font-size: 12px; color: #777 !important; }
+@media (max-width: 640px) {
+  .ai-analyst-header { align-items: stretch; }
+  .ai-generate-button { width: 100%; }
+}
