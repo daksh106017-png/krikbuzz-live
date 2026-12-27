@@ -26,7 +26,7 @@ export async function askMatch(req, res) {
   const inningsNumbers = [...new Set([1, 2, match.innings, ...balls.map((ball) => ball.innings)])].sort();
   const scorecards = inningsNumbers.map((innings) => {
     const inningsBalls = balls.filter((ball) => Number(ball.innings) === Number(innings));
-    const battingTeam = inningsBalls[0]?.batting_team || (innings === match.innings ? match.batting_team : (innings === 1 ? match.team1 : match.team2));
+    const battingTeam = inningsBalls[0]?.battingTeam || (innings === match.innings ? match.batting_team : (innings === 1 ? match.team1 : match.team2));
     return {
       innings,
       battingTeam,
