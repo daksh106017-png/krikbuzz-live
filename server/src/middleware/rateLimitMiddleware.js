@@ -25,7 +25,7 @@ export function createRateLimiter({ windowMs, max, message }) {
 
     res.set("RateLimit-Limit", String(max));
     res.set("RateLimit-Remaining", String(Math.max(0, max - entry.count)));
-    res.set("RateLimit-Reset", String(Math.ceil(entry.resetAt / 1000)));
+    res.set("RateLimit-Reset", String(Math.max(0, Math.ceil((entry.resetAt - now) / 1000))));
 
     if (entry.count > max) {
       res.set("Retry-After", String(Math.max(1, Math.ceil((entry.resetAt - now) / 1000))));
