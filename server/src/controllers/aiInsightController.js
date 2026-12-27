@@ -85,7 +85,11 @@ export async function generateAiInsight(req, res) {
       body: JSON.stringify({
         model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
         temperature: 0.4,
-        // GPT-OSS spends part of its completion budget on reasoning.\n        // Reserve enough room for both reasoning and the user-facing analysis.\n        max_completion_tokens: 1024,\n        reasoning_effort: "low",\n        include_reasoning: false,
+        // GPT-OSS spends part of its completion budget on reasoning.
+        // Reserve enough room for both reasoning and the user-facing analysis.
+        max_completion_tokens: 1024,
+        reasoning_effort: "low",
+        include_reasoning: false,
         messages: [
           {
             role: "system",
@@ -108,7 +112,14 @@ export async function generateAiInsight(req, res) {
       });
     }
 
-    const insight = extractOutputText(payload);\n    if (!insight) {\n      console.error("Groq returned no visible content:", JSON.stringify({\n        finishReason: payload.choices?.[0]?.finish_reason || null,\n        completionTokens: payload.usage?.completion_tokens || null,\n        hasReasoning: Boolean(payload.choices?.[0]?.message?.reasoning)\n      }));\n    }
+    const insight = extractOutputText(payload);
+    if (!insight) {
+      console.error("Groq returned no visible content:", JSON.stringify({
+        finishReason: payload.choices?.[0]?.finish_reason || null,
+        completionTokens: payload.usage?.completion_tokens || null,
+        hasReasoning: Boolean(payload.choices?.[0]?.message?.reasoning)
+      }));
+    }
     if (!insight) {
       return res.status(502).json({
         code: "AI_EMPTY_RESPONSE",
