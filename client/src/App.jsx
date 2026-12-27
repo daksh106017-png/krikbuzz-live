@@ -989,21 +989,21 @@ socket.onclose = () => {
       <main className="container" id="home">
         <section className="welcome">
           <div>
-            <p className="eyebrow">LIVE CRICKET. ZERO MISSED MOMENTS.</p>
+            <p className="eyebrow">CRICKET. ZERO MISSED MOMENTS.</p>
             <h1>Feel the game.<br /><span>Ball by ball.</span></h1>
             <p className="subtitle">
-              Your home for live cricket scores, commentary and fan action.
+              Explore a live-style demo score, ball-by-ball commentary and fan action.
             </p>
           </div>
-          <div className="live-tag">● LIVE CRICKET EXPERIENCE</div>
+          <div className="live-tag">● INTERACTIVE DEMO EXPERIENCE</div>
         </section>
 
         <section className="live-matches-overview" aria-labelledby="live-matches-title">
           <div className="live-matches-heading">
-            <div><p className="eyebrow">MATCH CENTRE</p><h2 id="live-matches-title">Current Live Matches</h2></div>
+            <div><p className="eyebrow">MATCH CENTRE</p><h2 id="live-matches-title">Demo Match Status</h2></div>
             <div className="live-match-count">
               <strong>{liveMatchesCount}</strong>
-              <span>{liveMatchesCount === 1 ? "LIVE MATCH" : "LIVE MATCHES"}</span>
+              <span>{liveMatchesCount === 1 ? "DEMO MATCH" : "DEMO MATCHES"}</span>
             </div>
           </div>
           {liveMatchesError ? <p className="live-matches-empty">{liveMatchesError}</p>
@@ -1011,19 +1011,19 @@ socket.onclose = () => {
               <div className="live-match-list">
                 {liveMatches.map((item) => (
                   <article className="live-match-item" key={item.id}>
-                    <div><span className="live-match-status">● LIVE</span><h3>{item.team1} <span>vs</span> {item.team2}</h3></div>
+                    <div><span className="live-match-status">● DEMO</span><h3>{item.team1} <span>vs</span> {item.team2}</h3></div>
                     <time dateTime={item.createdAt}>Match date · {new Date(item.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>
                   </article>
                 ))}
               </div>
-            ) : <p className="live-matches-empty">No matches are live right now. Check back soon.</p>}
+            ) : <p className="live-matches-empty">The demo match is not running right now. Check back soon.</p>}
         </section>
 
 
         <section className="match-card" id="matches">
           <div className="match-top">
             <span>DEMO MATCH</span>
-            <span className="live-label">● LIVE</span>
+            <span className="live-label">● SIMULATED</span>
           </div>
 
           <p className="match-title live-moment-title" aria-live="polite">
