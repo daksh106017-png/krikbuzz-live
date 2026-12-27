@@ -14,7 +14,8 @@ const initialResetToken = new URLSearchParams(window.location.search).get("reset
 const [authMode, setAuthMode] = useState(initialResetToken ? "reset-password" : "login");
 const [showAuth, setShowAuth] = useState(Boolean(initialResetToken));
 const [passwordResetToken, setPasswordResetToken] = useState(initialResetToken);
-const [confirmPassword, setConfirmPassword] = useState("");\nconst [signupOtp, setSignupOtp] = useState("");
+const [confirmPassword, setConfirmPassword] = useState("");
+const [signupOtp, setSignupOtp] = useState("");\nconst [signupOtp, setSignupOtp] = useState("");
 const [authUser, setAuthUser] = useState(null);
 const [authMessage, setAuthMessage] = useState("");
 const [authLoading, setAuthLoading] = useState(false);
@@ -69,11 +70,13 @@ async function handleAuthSubmit(event) {
   setAuthMessage("Please wait...");
   try {
     const endpoint = authMode === "signup" ? "signup"
+      : authMode === "verify-email" ? "verify-signup"
       : authMode === "forgot-password" ? "forgot-password"
       : authMode === "reset-password" ? "reset-password" : "login";
     const body = authMode === "reset-password"
       ? { token: passwordResetToken, password: authForm.password }
-      : authMode === "forgot-password" ? { email: authForm.email } : authForm;
+      : authMode === "forgot-password" ? { email: authForm.email }
+      : authMode === "verify-email" ? { email: authForm.email, otp: signupOtp } : authForm;
     const response = await fetch(apiUrl(`/api/auth/${endpoint}`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -82,6 +85,11 @@ async function handleAuthSubmit(event) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || data.message || "Request failed");
     if (authMode === "forgot-password") {
+      setAuthMessage(data.message);
+      return;
+    }
+    if (authMode === "signup") {
+      setAuthMode("verify-email");
       setAuthMessage(data.message);
       return;
     }
@@ -808,13 +816,16 @@ socket.onclose = () => {
         <h2 id="auth-title">
           {authMode === "login" ? "Welcome back."
             : authMode === "signup" ? "Join the action."
+            : authMode === "verify-email" ? "Verify your Gmail."
             : authMode === "forgot-password" ? "Forgot your password?"
             : "Create a new password."}
         </h2>
         <p>{authMode === "login"
           ? "Sign in to predict, chat and follow every moment."
           : authMode === "signup"
-            ? "Create your free account and be part of the cricket conversation."
+            ? "Use your real Gmail inbox. We’ll send a code to verify it before creating your account."
+            : authMode === "verify-email"
+              ? "Enter the 6-digit code sent to your Gmail inbox. The code expires in 10 minutes."
             : authMode === "forgot-password"
               ? "Enter your registered email and we’ll send you a secure reset link."
               : "Choose a new password for your Krikbuzz account."}</p>
@@ -830,13 +841,19 @@ socket.onclose = () => {
             placeholder="Email address" required value={authForm.email}
             onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} />
         )}
-        {authMode !== "forgot-password" && (
+        {authMode !== "forgot-password" && authMode !== "verify-email" && (
           <input type="password" name="password"
             autoComplete={authMode === "login" ? "current-password" : "new-password"}
             aria-label="Password"
             placeholder={authMode === "reset-password" ? "New password (minimum 8 characters)" : "Password (minimum 8 characters)"}
             required minLength={8} value={authForm.password}
             onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} />
+        )}
+        {authMode === "verify-email" && (
+          <input type="text" name="otp" inputMode="numeric" autoComplete="one-time-code"
+            aria-label="Gmail verification code" placeholder="6-digit Gmail verification code"
+            required minLength={6} maxLength={6} pattern="[0-9]{6}" value={signupOtp}
+            onChange={(e) => setSignupOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} />
         )}
         {authMode === "reset-password" && (
           <input type="password" name="confirmPassword" autoComplete="new-password"
@@ -847,7 +864,8 @@ socket.onclose = () => {
         <button type="submit" className="login" disabled={authLoading}>
           {authLoading ? "Please wait…"
             : authMode === "login" ? "Login"
-            : authMode === "signup" ? "Create Account"
+            : authMode === "signup" ? "Send Verification Code"
+            : authMode === "verify-email" ? "Verify Gmail & Create Account"
             : authMode === "forgot-password" ? "Send Reset Link" : "Save New Password"}
         </button>
       </form>
@@ -858,6 +876,10 @@ socket.onclose = () => {
           <p>New to Krikbuzz? <button type="button" disabled={authLoading}
             onClick={() => { setAuthMode("signup"); setAuthMessage(""); }}>Sign Up</button></p>
         </>
+      )}
+      {authMode === "verify-email" && (
+        <p>Wrong Gmail address? <button type="button" disabled={authLoading}
+          onClick={() => { setAuthMode("signup"); setSignupOtp(""); setAuthMessage(""); }}>Go back</button></p>
       )}
       {authMode === "signup" && (
         <p>Already have an account? <button type="button" disabled={authLoading}
