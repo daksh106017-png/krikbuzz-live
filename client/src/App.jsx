@@ -624,7 +624,7 @@ socket.onclose = () => {
     ? `${recentWickets} wicket${recentWickets > 1 ? "s" : ""} in the last ${recentInningsBalls.length} deliveries`
     : "No recent wicket";
   const boundaryPulse = recentBoundaries > 0
-    ? `${recentBoundaries} boundary${recentBoundaries > 1 ? "ies" : ""} in the last ${recentInningsBalls.length} deliveries`
+    ? `${recentBoundaries} boundary${recentBoundaries > 1 ? "s" : ""} in the last ${recentInningsBalls.length} deliveries`
     : "No boundary in the latest deliveries";
 
   useEffect(() => {
