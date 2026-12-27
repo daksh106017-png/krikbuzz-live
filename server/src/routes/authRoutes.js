@@ -12,7 +12,8 @@ const loginLimiter = createRateLimiter({
   message: "Too many login attempts. Please wait 15 minutes before trying again."
 });
 
-const signupVerificationLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: "Too many verification attempts. Please wait 15 minutes." });\nconst passwordResetRequestLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5, message: "Too many password reset requests. Please wait 15 minutes." });
+const signupVerificationLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: "Too many verification attempts. Please wait 15 minutes." });
+const passwordResetRequestLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5, message: "Too many password reset requests. Please wait 15 minutes." });
 const passwordResetLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, message: "Too many password reset attempts. Please try again later." });
 const wsTicketLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -26,7 +27,8 @@ const signupLimiter = createRateLimiter({
   message: "Too many signup attempts. Please wait 15 minutes before trying again."
 });
 
-router.post("/signup", signupLimiter, signup);\nrouter.post("/verify-signup", signupVerificationLimiter, verifySignupEmail);
+router.post("/signup", signupLimiter, signup);
+router.post("/verify-signup", signupVerificationLimiter, verifySignupEmail);
 router.post("/login", loginLimiter, login);
 router.post("/forgot-password", passwordResetRequestLimiter, requestPasswordReset);
 router.post("/reset-password", passwordResetLimiter, resetPassword);
