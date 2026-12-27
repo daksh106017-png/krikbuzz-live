@@ -18,7 +18,7 @@ cd server
 cp .env.example .env
 ```
 
-Edit `server/.env` and set `JWT_SECRET` to a private random value of at least 32 characters. Set a strong `ADMIN_PASSWORD` (at least 12 characters). Never commit `.env`.
+Edit `server/.env` and set `JWT_SECRET` to a private random value of at least 32 characters. Set a strong `ADMIN_PASSWORD` (at least 12 characters). Never commit `.env`. The server refuses to start if `JWT_SECRET` is missing or shorter than 32 characters. For a separate frontend/API deployment, set `CORS_ORIGINS` to the exact frontend origin(s), separated by commas; leave it blank when using the same-origin Vite proxy.
 
 Install dependencies and create the first admin account:
 
@@ -62,3 +62,5 @@ npm run build
 - SQLite data is stored under `server/data/` and is ignored by Git.
 - Admin routes require an account created with `npm run create:admin`.
 - Keep credentials and `.env` files private.
+- Login attempts are limited to 10 per IP per 15 minutes; signup attempts are limited to 5 per IP per 15 minutes. The current limiter is in-memory and intended for a single server instance; use a shared store (for example Redis) before running multiple API replicas.
+- Configure `CORS_ORIGINS` with the deployed frontend origin(s) when the frontend and API are hosted on different domains. Same-origin deployments need no CORS allowlist.
