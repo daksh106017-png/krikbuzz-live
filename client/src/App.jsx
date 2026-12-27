@@ -617,12 +617,23 @@ socket.onclose = () => {
       </header>
 
 {showAuth && (
-  <div className="auth-panel">
-    <h2>
-      {authMode === "login" ? "Welcome Back!" : "Create Your Account"}
-    </h2>
+  <div className="auth-backdrop" onMouseDown={(event) => {
+    if (event.target === event.currentTarget) setShowAuth(false);
+  }}>
+    <section className="auth-panel" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <button className="auth-close" type="button" aria-label="Close authentication" onClick={() => setShowAuth(false)}>×</button>
+      <div className="auth-brand">KRIK<span>BUZZ</span></div>
+      <div className="auth-kicker">YOUR FRONT-ROW SEAT TO THE GAME</div>
+      <div className="auth-heading">
+        <h2 id="auth-title">
+          {authMode === "login" ? "Welcome back." : "Join the action."}
+        </h2>
+        <p>{authMode === "login"
+          ? "Sign in to predict, chat and follow every moment."
+          : "Create your free account and be part of the cricket conversation."}</p>
+      </div>
 
-    <form onSubmit={handleAuthSubmit}>
+      <form onSubmit={handleAuthSubmit}>
       {authMode === "signup" && (
         <input
           type="text"
@@ -680,9 +691,8 @@ socket.onclose = () => {
 
     <p>{authMessage}</p>
 
-    <button onClick={() => setShowAuth(false)}>
-      Close
-    </button>
+    <p className="auth-terms">By continuing, you agree to use Krikbuzz Live respectfully.</p>
+    </section>
   </div>
 )}
 
