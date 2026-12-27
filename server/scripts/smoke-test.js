@@ -106,6 +106,22 @@ const adminToken = adminLogin.data.token;
 assert.ok(adminToken);
 console.log("PASS admin login");
 
+// Authentication endpoints enforce a per-IP attempt limit.
+for (let attempt = 0; attempt < 10; attempt += 1) {
+  const rejectedLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "missing-user@example.com", password: "incorrect-password" })
+  });
+  assert.equal(rejectedLogin.response.status, 401);
+}
+const rateLimitedLogin = await request("/api/auth/login", {
+  method: "POST",
+  body: JSON.stringify({ email: "missing-user@example.com", password: "incorrect-password" })
+});
+assert.equal(rateLimitedLogin.response.status, 429);
+assert.ok(Number(rateLimitedLogin.response.headers.get("retry-after")) > 0);
+console.log("PASS login rate limiting");
+
 const forbiddenWithoutToken = await request("/api/admin/match");
 assert.equal(forbiddenWithoutToken.response.status, 401);
 console.log("PASS admin route rejects unauthenticated requests");
