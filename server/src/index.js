@@ -5,7 +5,7 @@ import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
-import { authenticateToken } from "./middleware/authMiddleware.js";
+import { authenticateToken, requireRole } from "./middleware/authMiddleware.js";
 import { askMatch } from "./controllers/askController.js";
 import matchEvents from "./utils/matchEvents.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -14,7 +14,8 @@ import adminRoutes from "./routes/adminRoutes.js";
 import {
   getMatchData,
   getBallsSince,
-  startSimulator
+  startSimulator,
+  generateBall
 } from "./simulator/matchSimulator.js";
 
 import {
@@ -47,6 +48,13 @@ app.use("/api/matches", predictionRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.post("/api/matches/:id/ask", askMatch);
+app.post("/api/matches/:id/simulate", authenticateToken, requireRole("admin"), (req, res) => {
+  if (req.params.id !== "demo") return res.status(404).json({ error: "Match not found" });
+  const ball = generateBall();
+  if (!ball) return res.status(409).json({ error: "The simulator is paused or the match is transitioning." });
+  broadcastBall(ball);
+  res.status(201).json({ ball });
+});
 app.post("/api/matches/:id/chat", authenticateToken, async (req, res) => {
   if (req.params.id !== "demo") return res.status(404).json({ error: "Match not found" });
   try {
